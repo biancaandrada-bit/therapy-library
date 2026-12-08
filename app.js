@@ -619,7 +619,7 @@ const postId = (it) => String(it.id || "").replace(/^(tt|ig|fb)_/, "");
 function embedSrc(it) {
   if (it.embed) return it.embed;
   const id = postId(it);
-  if (it.platform === "tiktok") return it.kind === "photo" ? `https://www.tiktok.com/embed/v2/${id}` : `https://www.tiktok.com/player/v1/${id}?autoplay=1`;
+  if (it.platform === "tiktok") return `https://www.tiktok.com/embed/v2/${id}`;
   if (it.platform === "instagram") return it.kind === "video" || /\/(reels?|tv)\//.test(it.url) ? `https://www.instagram.com/reel/${id}/embed/` : `https://www.instagram.com/p/${id}/embed/captioned/`;
   if (it.platform === "facebook") return it.kind === "video" || /\/(reel|videos?|watch)\b/.test(it.url)
     ? `https://www.facebook.com/plugins/video.php?href=${enc(it.url)}&show_text=false&autoplay=true`
