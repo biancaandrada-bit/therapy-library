@@ -294,3 +294,73 @@ ul.points.ex li::before { content: "🌱 "; }
 .tabs a svg { width: 22px; height: 22px; display: block; margin: 0 auto 2px; }
 .tabs a.on svg { stroke: var(--accent); }
 .plfav { top: auto; bottom: 18px; }
+/* ---------- parity with Parenting Library: guide/tour, modals, idea of the day, feedback, creators ---------- */
+.topbtn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; color: var(--ink); display: inline-flex; align-items: center; gap: 4px; }
+.topbtn svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.soft { background: var(--accent-soft); color: var(--accent-ink); }
+.btn.follow, .row .btn.follow { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.learn { background: linear-gradient(135deg, var(--accent-soft), var(--lav-soft)); border-color: transparent; }
+details.learn > summary { cursor: pointer; font-size: 16px; }
+.learnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.learnrow .btn { flex: 1 1 140px; font-size: 15px; padding: 10px 14px; }
+.modal { position: fixed; inset: 0; z-index: 1000; background: rgba(45, 42, 50, .6); display: grid; place-items: center; padding: 16px; }
+.modal-card { position: relative; background: var(--card); border-radius: 18px; padding: 22px 18px 14px; width: min(420px, 100%);
+  max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.modal-card h2 { margin: 0 34px 8px 0; font-size: 20px; }
+.modal-x, .tour-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: var(--accent-soft); color: var(--ink); font-size: 16px; cursor: pointer; }
+.welcome { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 8px; }
+.welcome .btn { font-size: 16px; padding: 12px 14px; }
+.tour { position: fixed; inset: 0; z-index: 1001; }
+.tour.nospot, .tour.busy { background: rgba(45, 42, 50, .6); }
+.tour-ring { position: fixed; border-radius: 14px; border: 3px solid var(--accent); pointer-events: none;
+  box-shadow: 0 0 0 5px rgba(123, 94, 167, .3), 0 0 0 200vmax rgba(45, 42, 50, .6); }
+.tour.nospot .tour-ring, .tour.busy .tour-ring, .tour.busy .tour-card { visibility: hidden; }
+.tour-card { position: fixed; width: min(380px, calc(100vw - 20px)); background: var(--card); border-radius: 18px; border-top: 5px solid var(--accent);
+  padding: 14px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.tour-prog { height: 6px; width: calc(100% - 96px); margin-top: 8px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; display: inline-block; vertical-align: middle; }
+.tour-prog span { display: block; height: 100%; background: var(--accent); }
+.tour-n { color: var(--muted); font-size: 13px; margin-left: 8px; vertical-align: middle; }
+.tour-card h3 { font-size: 19px; margin: 10px 0 6px; }
+.tour-card p { font-size: 16px; line-height: 1.5; margin: 0 0 14px; }
+.tour-btns { display: flex; gap: 8px; align-items: center; }
+.tour-btns .btn { font-size: 15px; padding: 10px 16px; }
+.tour-skip { margin-right: auto; background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 15px; cursor: pointer; padding: 8px 2px; }
+.newpill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 6px 0; border-radius: 999px; text-decoration: none;
+  background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+.newpill b { flex: 1; } .newpill span { white-space: nowrap; font-weight: 600; color: var(--accent-ink); }
+.newpill.fresh { background: #e7f3ec; border-color: #3f8a5c; animation: newglow 2.4s ease-in-out infinite; }
+@keyframes newglow { 50% { box-shadow: 0 0 0 4px rgba(63, 138, 92, .18); } }
+.factbtn { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; padding: 2px 4px; margin-left: auto; }
+.factbtn.wiggle { animation: wiggle 2.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg) scale(1.1); } 80% { transform: rotate(12deg) scale(1.1); } 90% { transform: rotate(-6deg); } }
+.factm { text-align: center; }
+.factm .factico { font-size: 44px; line-height: 1; margin-top: 4px; }
+.factm h2 { margin: 4px 0 6px; }
+.factm p { font-size: 16px; line-height: 1.45; margin: 0 0 14px; }
+.factm .btn { margin: 4px; }
+#fbOff:disabled { opacity: 1; background: #3f8a5c; color: #fff; }
+#fbBox textarea { margin-top: 8px; }
+.fbconf { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.fblock { display: flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 24px; }
+#fbLock { border: 0; background: none; opacity: .18; font-size: 12px; padding: 2px; cursor: pointer; }
+#fbPw { width: 110px; padding: 4px 8px; font-size: 14px; }
+#fbPwErr { color: #b3261e; }
+.seg.two { grid-template-columns: repeat(2, 1fr); }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.lcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; text-decoration: none; display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.lcard img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 10px; background: var(--accent-soft); margin-bottom: 4px; }
+.lcard.round img { aspect-ratio: 1; border-radius: 50%; width: 80%; margin: 4px auto 6px; }
+.lcard b { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+.lcard small { color: var(--muted); font-size: 11px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lcard .cnt { margin-top: auto; padding-top: 4px; font-size: 12px; color: var(--accent); font-weight: 600; }
+.bkcases { margin: 4px 0 8px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.bkcases li { background: var(--warn-soft); border-left: 4px solid var(--warn); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+.chips.quick { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .factbtn.wiggle, .newpill.fresh { animation: none; } }
+
+.vid { width: min(100%, 420px, calc((82vh - 120px) * .5625)); margin: 0 auto; background: #000; border-radius: var(--radius); overflow: hidden; }
+.vid video { width: 100%; aspect-ratio: 9 / 16; display: block; background: #000; }
+
+.pl:has(.vid) .plfav, .pl:has(.gal) .plfav { top: 12px; bottom: auto; right: 12px; }

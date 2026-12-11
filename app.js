@@ -27,7 +27,8 @@ const getJSON = (u, d) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.
 const exists = (u) => fetch(u, { method: "HEAD", cache: "no-cache" })
   .then((r) => r.ok && !/text\/html/i.test(r.headers.get("content-type") || "")).catch(() => false);
 
-let SLIDES = {};
+let SLIDES = {}, HOSTED = new Set();
+const VIDEO_BASE = "https://pub-24cd6a3ecc5d4917b761b8dae186a0c0.r2.dev/therapy/";
 let ITEMS = [], BY_ID = {}, TAX = {}, CAT = {}, CATSEC = {}, SECDESC = {}, LIBIMG = {}, AVATAR = {}, EMB = null, RES = null, BOOK = {};
 const avatar = (a, p) => AVATAR[`${p}:${a}`] || "";
 
@@ -90,8 +91,8 @@ const thumb = (it) => it.thumb || PH;
 document.addEventListener("error", (e) => { const t = e.target; if (t.tagName === "IMG" && t.src !== PH) { t.src = PH; t.classList.add("ph"); } }, true);
 
 async function load() {
-  const [items, tax, lib, av, , ro, en, ro2] = await Promise.all([getJSON("data/items.json", []), getJSON("data/taxonomy.json", {}),
-    getJSON("data/lib_images.json", {}), getJSON("data/avatars.json", {}), getJSON("data/slides.json", {}).then((x) => { SLIDES = x || {}; }),
+  const [items, tax, lib, av, , , ro, en, ro2] = await Promise.all([getJSON("data/items.json", []), getJSON("data/taxonomy.json", {}),
+    getJSON("data/lib_images.json", {}), getJSON("data/avatars.json", {}), getJSON("data/slides.json", {}).then((x) => { SLIDES = x || {}; }), getJSON("data/hosted.json", []).then((x) => { HOSTED = new Set(x || []); }),
     LANG === "ro" ? getJSON("data/ro.json?v=" + Date.now(), null) : null,
     exists("book/therapy_book_en.pdf"), exists("book/therapy_book_ro.pdf")]);
   ITEMS = Array.isArray(items) ? items : []; TAX = tax || {}; LIBIMG = lib || {}; AVATAR = av || {}; RO = ro; BOOK = { en, ro: ro2 };
@@ -365,7 +366,8 @@ function helpPage() {
     <p class="muted">${L("You're not alone. Reaching out is a brave thing to do.", "Nu ești singur(ă). Să ceri ajutor e un lucru curajos.")} ${L("Numbers for", "Numere pentru")} <b>${esc(cName(HOME()))}</b> · <a href="#/settings">${L("change country", "schimbă țara")}</a></p>
     <div class="helplist">${H.lines.map(([e, n, d, h]) => `<div class="helpitem ${n === H.sos ? "sos" : ""}"><div><b>${e} ${esc(d)}</b>${h ? `<small>${esc(h)}</small>` : ""}</div>
       <a class="btn ${n === H.sos ? "" : "ghost"}" href="tel:${n.replace(/[\s-]/g, "")}">📞 ${n}</a></div>`).join("")}</div>
-    <p class="muted small">${L("Other countries:", "Alte țări:")} <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com ↗</a></p>`;
+    <p class="muted small">${L("Other countries:", "Alte țări:")} <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com ↗</a>.
+      ${L("You can hide the help bar at the bottom of pages in More → Help lines.", "Poți ascunde bara de ajutor de la finalul paginilor din Mai mult → Linii de ajutor.")}</p>`;
 }
 const crisisBox = () => `<div class="box sens crisis">💚 <b>${L("If you're in crisis or thinking about hurting yourself, please reach out now.", "Dacă treci printr-o criză sau te gândești să-ți faci rău, te rog cere ajutor acum.")}</b>
   <div>${L("Emergency", "Urgențe")}: <a href="tel:${helpSet().sos}"><b>${helpSet().sos}</b></a> · <a href="#/help">${L("Help lines →", "Linii de ajutor →")}</a></div></div>`;
@@ -464,6 +466,7 @@ function resources(params) {
     <div class="seg">${seg}</div>
     <p class="muted small">${intro}</p>
     <div class="chips">${secChips}</div>${kindChips}
+    <div class="chips"><a class="chip soft" href="#/people">${L("🎥 Creators", "🎥 Creatori")} →</a><a class="chip soft" href="#/people?t=people">${L("👤 Experts cited", "👤 Experți citați")} →</a></div>
     ${rows.length ? groups : `<div class="empty">${all.length ? L("No resources match these filters.", "Nicio resursă nu se potrivește acestor filtre.") : L("No resources yet.", "Nicio resursă încă.")}</div>`}
     ${Object.keys(LIBIMG).length ? `<p class="muted small">${L("Covers come from web searches — they may occasionally be wrong.", "Copertele vin din căutări pe internet — uneori pot fi greșite.")}</p>` : ""}`;
 }
@@ -484,6 +487,39 @@ function resPage(k) {
 let AFTER = [];
 let BEST_SEED = Math.random();
 const fmtDay = (d) => new Date(d + "T12:00").toLocaleDateString(LANG === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+/* "New videos added": items carry an `added` date (YYYY-MM-DD) from the pipeline; the pill stays hidden until some do. */
+function newPill() {
+  const vis = visible(), dates = [...new Set(vis.filter((i) => i.added).map((i) => i.added))].sort().reverse();
+  if (!dates.length) return "";
+  const seen = store.get("newSeen", ""), unseen = dates.filter((d) => d > seen);
+  const from = unseen.length ? unseen[unseen.length - 1] : dates[0];
+  const n = vis.filter((i) => i.added && i.added >= from).length;
+  return `<a class="newpill ${unseen.length ? "fresh" : ""}" href="#/browse?new=${from}" data-newseen="${dates[0]}">🆕 <b>${n} ${L(n === 1 ? "new video added" : "new videos added", n === 1 ? "videoclip nou adăugat" : "videoclipuri noi adăugate")} <small>· ${fmtDay(dates[0])}</small></b><span>${L("See them →", "Vezi aici →")}</span></a>`;
+}
+/* "Idea of the day": uses data/facts.json (pipeline/fun_facts.py) when it exists, otherwise a key point from a top-rated video.
+   The 💡 button wiggles until today's idea has been opened. */
+let FACTS = null;
+const todayN = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+async function factOfDay() {
+  if (!FACTS) FACTS = await getJSON("data/facts.json?v=" + todayN(), []);
+  if (Array.isArray(FACTS) && FACTS.length) {
+    const f = FACTS[(todayN() * 7919) % FACTS.length];
+    return { fact: true, text: LANG === "ro" ? f.ro : f.en, it: BY_ID[f.id] };
+  }
+  const pool = visible().filter((i) => i.useful >= 4 && !i.sensitive && i.type !== "humor-relatable" && i.key_points.length).sort((a, b) => (a.id > b.id ? 1 : -1));
+  if (!pool.length) return null;
+  const it = pool[(todayN() * 7919) % pool.length];
+  return { fact: false, text: it.key_points[todayN() % it.key_points.length], it };
+}
+const factState = () => $("#factBtn")?.classList.toggle("wiggle", store.get("factDay", 0) !== todayN());
+async function showFact() {
+  const f = await factOfDay();
+  if (!f || !f.text) return;
+  const txt = f.text[0].toUpperCase() + f.text.slice(1);
+  modal(`<div class="factm"><div class="factico" aria-hidden="true">💡</div><h2>${f.fact ? L("Did you know?", "Știai că…?") : L("Idea of the day", "Ideea zilei")}</h2><p>${esc(txt)}</p>
+    ${f.it ? `<a class="btn ghost sm" href="#/item/${enc(f.it.id)}" data-modalclose>${L("▶ See the video", "▶ Vezi videoclipul")} · ${at(f.it)}</a>` : ""}
+    <p class="muted small">${L("A new one every day.", "Una nouă în fiecare zi.")}</p></div>`, "factcard");
+}
 function home() {
   const vis = visible();
   if (!vis.length) return `<div class="empty">${L("No videos yet.", "Niciun videoclip încă.")}</div>`;
@@ -512,14 +548,24 @@ function home() {
     home.timer = setInterval(() => {
       const a = $("#exRot");
       if (!a) return clearInterval(home.timer);
+      if (TOUR) return;
       a.classList.add("out");
       setTimeout(() => { i = (i + 1) % ex.length; a.textContent = ex[i]; a.href = "#/browse?q=" + enc(ex[i]); a.classList.remove("out"); }, 350);
     }, 3200);
   });
-  return `<div class="hello"><h1>${L("Hi! 👋", "Bună! 👋")}</h1><span class="muted">${vis.length} ${L("videos, summarised & organised", "videoclipuri, rezumate și organizate")}</span></div>
+  AFTER.push(factState);
+  const aud = (a, l) => vis.some((i) => i.audience.includes(a)) ? `<a class="chip soft" href="#/browse?aud=${a}">${l}</a>` : "";
+  const quick = [aud("women", L("👩 For women", "👩 Pentru femei")), aud("men", L("👨 For men", "👨 Pentru bărbați")), aud("couples", L("💑 For couples", "💑 Pentru cupluri")),
+    aud("adhd-adults", L("⚡ Adults with ADHD", "⚡ Adulți cu ADHD")),
+    vis.some((i) => i.scripts.length) ? `<a class="chip soft" href="#/browse?say=1">${L("💬 What to say", "💬 Ce să spui")}</a>` : "",
+    vis.some((i) => i.exercises.length) ? `<a class="chip soft" href="#/browse?ex=1">${L("🧘 Exercises to try", "🧘 Exerciții de încercat")}</a>` : ""].join("");
+  return `<div class="hello"><h1>${L("Hi! 👋", "Bună! 👋")}</h1><span class="muted">${vis.length} ${L("videos, summarised & organised", "videoclipuri, rezumate și organizate")}</span>
+    <button id="factBtn" class="factbtn" type="button" aria-label="${L("Idea of the day", "Ideea zilei")}" title="${L("Idea of the day", "Ideea zilei")}">💡</button></div>
+    ${newPill()}
     <div class="askcard"><b>✨ ${L("Ask anything", "Întreabă orice")}</b><span class="muted">${L("e.g.", "ex.")}</span>
       <a class="chip soft" id="exRot" href="#/browse?q=${enc(ex[0])}">${esc(ex[0])}</a></div>
     <div class="secgrid">${secCards}</div>
+    ${quick ? `<div class="chips quick">${quick}</div>` : ""}
     ${extra}
     ${recentRow}
     ${best ? `<p class="muted small" style="margin-top:18px">${L("⭐ Rated 5/5 for usefulness: clear, practical, specific. Creators with professional credentials first.", "⭐ Notate 5/5 la utilitate: clare, practice, concrete. Creatorii cu pregătire profesională apar primii.")} <a href="#" data-shuffle>${L("🔀 Shuffle", "🔀 Amestecă")}</a></p>` : ""}
@@ -555,7 +601,8 @@ function browse(params) {
   if (f.sens === "0") list = list.filter((i) => !i.sensitive);
   if (f.cat !== "off-topic") list = list.filter((i) => i.category !== "off-topic");
   if (f.new) list = list.filter((i) => i.added && i.added >= f.new);
-  if (f.sort === "new") list.sort((a, b) => (b.added || "").localeCompare(a.added || "") || (b.id > a.id ? 1 : -1));
+  if (f.health) list = list.filter((i) => i.health);
+  if (f.sort === "new" || f.new) list.sort((a, b) => (b.added || "").localeCompare(a.added || "") || (b.id > a.id ? 1 : -1));
   else if (!f.q || f.sort === "useful") list.sort(byUseful);
 
   const link = (k, v) => { const p = new URLSearchParams(params); v == null || f[k] === v ? p.delete(k) : p.set(k, v); return "#/browse?" + p; };
@@ -563,11 +610,12 @@ function browse(params) {
   const sel = (k, opts, label) => `<label class="muted">${label} <select data-k="${k}"><option value="">${L("Any", "Oricare")}</option>${opts}</select></label>`;
   const opt = (k, v, l) => `<option value="${esc(v)}" ${f[k] === v ? "selected" : ""}>${esc(l)}</option>`;
   const person = f.person ? ITEMS.flatMap((i) => i.people).find((p) => libKey(p.name) === f.person) : null;
-  const title = f.q ? `${L("Results for", "Rezultate pentru")} “${esc(f.q)}”` : f.cat ? `${CAT_ICON[f.cat] || ""} ${esc(catName(f.cat))}`
+  const title = f.new ? `${L("🆕 New videos", "🆕 Videoclipuri noi")} <small class="muted">${L("added", "adăugate")} ${f.new === [...new Set(ITEMS.map((i) => i.added || ""))].sort().pop() ? L("on", "pe") : L("since", "din")} ${fmtDay(f.new)}</small>`
+    : f.q ? `${L("Results for", "Rezultate pentru")} “${esc(f.q)}”` : f.cat ? `${CAT_ICON[f.cat] || ""} ${esc(catName(f.cat))}`
     : f.tag ? `#${esc(tagName(f.tag))}` : f.author ? `@${esc(f.author)}` : person ? `👤 ${esc(person.name)}`
     : f.sec ? `${secIcon(f.sec)} ${esc(secName(f.sec))}` : f.sort === "new" ? L("🆕 Newest", "🆕 Cele mai noi") : L("Browse", "Explorează");
   const QL = { sens: { 0: L("🙈 No sensitive", "🙈 Fără sensibile") }, min: { 4: "★4+", 5: "★5" }, lang: { ro: "🇷🇴 RO", en: "🇬🇧 EN" },
-    plat: PLAT, sort: { new: L("Newest", "Cele mai noi"), useful: L("Most useful", "Cele mai utile") }, ex: { 1: L("🧘 Has exercises", "🧘 Cu exerciții") }, say: { 1: L("💬 Has scripts", "💬 Cu replici") } };
+    plat: PLAT, sort: { new: L("Newest", "Cele mai noi"), useful: L("Most useful", "Cele mai utile") }, ex: { 1: L("🧘 Has exercises", "🧘 Cu exerciții") }, say: { 1: L("💬 Has scripts", "💬 Cu replici") }, health: { 1: L("🩺 Health topics", "🩺 Subiecte de sănătate") } };
   const pillName = (k, v) => k === "cat" && (f.q || f.sec || f.tag) ? catName(v) : k === "sec" && (f.q || f.cat || f.tag) ? secName(v) : k === "type" ? TYPE_LABEL[v] || v
     : k === "aud" ? AUD_LABEL[v] || v : k === "tag" && (f.q || f.cat || f.sec) ? "#" + tagName(v) : QL[k]?.[v];
   const pills = Object.keys(f).filter((k) => pillName(k, f[k])).map((k) => `<a class="chip on" href="${link(k, null)}" aria-label="${L("Remove filter", "Scoate filtrul")}">${esc(pillName(k, f[k]))} ✕</a>`);
@@ -582,12 +630,14 @@ function browse(params) {
   const tagMap = {};
   list.forEach((i) => i.tags.forEach((t) => (tagMap[t] ||= []).push(i)));
   const topTags = Object.entries(tagMap).filter(([t, l]) => l.length >= 2 && t !== f.tag && l.length < list.length).sort((a, b) => b[1].length - a[1].length).slice(0, 14);
-  const tagRow = topTags.length ? `<div class="chips qchips tagrow">${topTags.map(([t, l]) => `<a class="chip" href="${link("tag", t)}">#${esc(tagName(t))} · ${l.length}</a>`).join("")}</div>` : "";
+  const tagRow = topTags.length ? `<div class="chips qchips tagrow">${topTags.map(([t, l]) => `<a class="chip" href="${link("tag", t)}">#${esc(tagName(t))} · ${l.length}</a>`).join("")}<a class="chip soft" href="#/collections">${L("All collections →", "Toate colecțiile →")}</a></div>` : "";
 
   let askBox = "";
   if (f.q) {
     if (CRISIS.test(fold(f.q))) askBox += crisisBox();
     if (apiKey()) { askBox += `<div id="askBox" class="askbox"></div>`; AFTER.push(() => runAsk(f.q)); }
+    else askBox += `<div class="askbox muted">${L("✨ Want a written answer with sources? Get a free Gemini key at " + keyLink() + " and paste it in <a href=\"#/settings\">More → AI answers</a>.",
+      "✨ Vrei un răspuns scris, cu surse? Ia o cheie Gemini gratuită de pe " + keyLink() + " și lipește-o în <a href=\"#/settings\">Mai mult → Răspunsuri AI</a>.")}</div>`;
   }
   let authorBar = "";
   if (f.author) {
@@ -605,11 +655,11 @@ function browse(params) {
     ${sel("type", Object.entries(TYPE_LABEL).map(([v, l]) => opt("type", v, l)).join(""), L("Type", "Tip"))}
     ${sel("aud", Object.entries(AUD_LABEL).map(([v, l]) => opt("aud", v, l)).join(""), L("For", "Pentru"))}</div>
     <div class="chips qchips">${chip("sort", "useful", L("★ Most useful", "★ Cele mai utile"))}${chip("sort", "new", L("🆕 Newest", "🆕 Cele mai noi"))}${chip("min", "4", L("★4+ only", "Doar ★4+"))}
-      ${chip("say", "1", L("💬 Has “say this”", "💬 Cu „spune așa”"))}${chip("ex", "1", L("🧘 Has exercises", "🧘 Cu exerciții"))}${chip("sens", "0", L("🙈 Hide sensitive", "🙈 Ascunde subiectele sensibile"))}
+      ${chip("say", "1", L("💬 Has “say this”", "💬 Cu „spune așa”"))}${chip("ex", "1", L("🧘 Has exercises", "🧘 Cu exerciții"))}${chip("sens", "0", L("🙈 Hide sensitive", "🙈 Ascunde subiectele sensibile"))}${chip("health", "1", L("🩺 Health topics", "🩺 Subiecte de sănătate"))}
       ${chip("lang", "ro", L("🇷🇴 Romanian", "🇷🇴 În română"))}${chip("lang", "en", L("🇬🇧 English", "🇬🇧 În engleză"))}
       ${chip("plat", "instagram", "Instagram")}${chip("plat", "tiktok", "TikTok")}${chip("plat", "facebook", "Facebook")}</div>
   </details>
-  ${pills.length ? `<div class="chips fpills">${pills.join("")}</div>` : ""}
+  ${pills.length ? `<div class="chips fpills">${pills.join("")}${pills.length > 1 ? `<a class="chip" href="#/browse${f.q ? "?q=" + enc(f.q) : ""}">${L("Clear all", "Șterge tot")}</a>` : ""}</div>` : ""}
   ${tagRow}
   ${f.q && apiKey() ? `<h2>${L("Matching videos", "Videoclipuri potrivite")}</h2>` : ""}
   ${paged(list, "browse:" + params)}`;
@@ -643,6 +693,7 @@ function gallery(it) {
 }
 function player(it) {
   if (SLIDES[it.id]) return gallery(it);
+  if (HOSTED.has(it.id)) return `<div class="vid"><video controls playsinline preload="none" poster="${esc(thumb(it))}" src="${VIDEO_BASE}${esc(it.id)}.mp4"></video></div>`;
   const src = embedSrc(it);
   if (!src) return `<a class="poster solo" href="${esc(it.url)}" target="_blank" rel="noopener"><img src="${esc(thumb(it))}" alt=""><span class="pbtn">↗</span></a>`;
   return `<div class="emb ${embedShape(it, src)}" data-src="${esc(src)}"><button class="poster" type="button" data-play aria-label="${L("Play", "Redă")}">
@@ -677,7 +728,7 @@ function relatedOf(it, emb) {
 function item(id) {
   const it = BY_ID[id];
   if (!it) return `<div class="empty">${L("Not found.", "Nu a fost găsit.")}</div>`;
-  const favs = store.get("favs", []), notes = store.get("notes", {});
+  const favs = store.get("favs", []), notes = store.get("notes", {}), fb = store.get("feedback", {})[id] || {};
   const list = (arr, fn, cls = "points") => (arr.length ? `<ul class="${cls}">${arr.map(fn).join("")}</ul>` : "");
   const gated = it.sensitive && !REVEALED.has(id);
   AFTER.push(async () => {
@@ -698,7 +749,7 @@ function item(id) {
   }).join("");
   const trId = it.transcript || it.onscreen.length;
   const plats = PLAT[it.platform] || "";
-  return `<div class="jump"><button class="chip soft" data-jump="sumBox">${L("Summary", "Rezumat")}</button>${it.resources.length ? `<button class="chip soft" data-jump="resBox">${L("Resources", "Resurse")}</button>` : ""}${trId ? `<button class="chip soft" data-jump="trBox">${L("Transcript", "Transcriere")}</button>` : ""}</div>
+  return `<div class="jump"><button class="chip soft" data-jump="sumBox">${L("Summary", "Rezumat")}</button>${it.resources.length ? `<button class="chip soft" data-jump="resBox">${L("Resources", "Resurse")}</button>` : ""}${trId ? `<button class="chip soft" data-jump="trBox">${L("Transcript", "Transcriere")}</button>` : ""}<button class="chip soft" data-jump="fbBox">${L("Feedback", "Feedback")}</button></div>
   ${gated ? `<div class="cw" id="cw"><div class="cwi">⚠️</div><b>${L("Content warning", "Avertisment de conținut")}</b><p>${esc(it.sensitive)}</p>
     <p class="muted small">${L("This video talks about a sensitive subject. Take care of yourself — you can skip it.", "Acest videoclip vorbește despre un subiect sensibil. Ai grijă de tine — poți să-l sari.")}</p>
     <div class="row" style="justify-content:center"><button class="btn" id="reveal">${L("Show anyway", "Arată oricum")}</button><button class="btn ghost" id="back2">${L("← Go back", "← Înapoi")}</button></div></div>` : ""}
@@ -708,6 +759,7 @@ function item(id) {
     <h1>${esc(it.title)}</h1>
     <div class="muted creator">${avatar(it.author, it.platform) ? `<img class="av" src="${esc(avatar(it.author, it.platform))}" alt="">` : ""}<a href="#/browse?author=${enc(it.author)}">${at(it)}</a>${it.author_name && it.author_name !== it.author ? ` · ${esc(it.author_name)}` : ""}${it.credentials ? ` · <span class="cred">${esc(it.credentials)}</span>` : ""}</div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" id="fav">${favs.includes(id) ? L("❤️ Saved", "❤️ Salvat") : L("🤍 Save", "🤍 Salvează")}</button>
+      ${it.author && PLAT[it.platform] ? `<a class="btn follow" href="${profileUrl(it.author, it.platform)}" target="_blank" rel="noopener">${L("➕ Follow on", "➕ Urmărește pe")} ${PLAT[it.platform]}</a>` : ""}
       <a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(openLabel(it))}</a></div>
     ${it.sensitive ? `<div class="box sens">⚠️ <b>${L("Sensitive subject", "Subiect sensibil")}:</b> ${esc(it.sensitive)}</div>` : ""}
     ${it.health ? `<div class="box med">🩺 <b>${L("Health topic — this isn't medical advice. Check with a doctor or therapist.", "Subiect de sănătate — nu e un sfat medical. Verifică cu un medic sau terapeut.")}</b>${it.caution ? `<div>${esc(it.caution)}</div>` : ""}</div>`
@@ -727,6 +779,12 @@ function item(id) {
     ${it.transcript ? `<details class="box" id="trBox"><summary>${L("What they say (transcript", "Ce spun (transcriere")}${it.lang && it.lang !== "en" ? ", " + esc(it.lang.toUpperCase()) : ""})</summary><div class="pre">${esc(it.transcript)}</div></details>` : ""}
     ${it.onscreen.length ? `<details class="box" ${it.transcript ? "" : `id="trBox"`}><summary>${L("Text on screen", "Text pe ecran")}</summary><div class="pre">${esc(it.onscreen.join("\n"))}</div></details>` : ""}
     ${it.caption ? `<details class="box"><summary>${L("Original caption", "Descrierea originală")}</summary><div class="pre">${esc(it.caption)}</div></details>` : ""}
+    <details class="box" id="fbBox" ${fb.cat || fb.note || fb.off ? "open" : ""}><summary>${L("💬 Feedback (off-topic? wrong topic?)", "💬 Feedback (nu e la subiect? subiect greșit?)")}</summary>
+      <button class="btn ${fb.off ? "" : "soft"}" id="fbOff" style="margin-top:8px" ${fb.off ? "disabled" : ""}>${fb.off ? FB_OFF_DONE() : L("🚫 Not about therapy, ADHD or couples", "🚫 Nu e despre terapie, ADHD sau cupluri")}</button>
+      <div class="row" style="margin-top:8px"><select id="fbCat"><option value="">${L("Better topic…", "Subiect mai potrivit…")}</option>${SECTIONS.map((s) => `<optgroup label="${esc(secName(s))}">${Object.keys(CAT).filter((c) => CATSEC[c] === s).map((c) =>
+        `<option value="${c}" ${fb.cat === c ? "selected" : ""}>${esc(catName(c))}</option>`).join("")}</optgroup>`).join("")}</select></div>
+      <textarea id="fbNote" placeholder="${L("e.g. 'should be its own topic: sleep', 'not useful', 'video doesn't play', 'duplicate of …'", "ex. „ar trebui să fie un subiect separat: somn”, „nu e util”, „videoclipul nu pornește”, „duplicat cu …”")}">${esc(fb.note || "")}</textarea>
+      <button class="btn soft" id="fbSend">${L("Send", "Trimite")}</button> <span class="muted" id="fbSent">${fb.sent ? L("✓ Sent", "✓ Trimis") : ""}</span></details>
   </div></div>
   <div id="relBox" data-id="${esc(id)}" ${gated ? "hidden" : ""}>${related.length ? `<h2>${L("Related", "Similare")}</h2><div class="list">${related.map((x) => card(x)).join("")}</div>` : ""}</div>`;
 }
@@ -737,6 +795,29 @@ function collections() {
   const all = Object.entries(tagMap).filter(([, l]) => l.length >= 3).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   return `<h1>${L("All collections", "Toate colecțiile")}</h1><p class="muted">${all.length} ${L("collections (tags used on 3+ videos).", "colecții (etichete folosite la 3+ videoclipuri).")}</p>
     ${paged(all, "colls", ([t, l]) => coll(`#/browse?tag=${enc(t)}`, "#" + tagName(t), l), "colls")}`;
+}
+/* Creators you saved videos from + experts the videos cite (the Parenting Library keeps these in its Library tab). */
+function peoplePage(params) {
+  const tab = params.get("t") === "people" ? "people" : "creators", agg = {};
+  for (const it of visible()) {
+    const arr = tab === "creators" ? [{ name: it.author, role: [it.author_name !== it.author ? it.author_name : "", it.credentials].filter(Boolean).join(" · "), plat: it.platform }] : it.people;
+    for (const x of arr) {
+      if (!x.name) continue;
+      const k = tab === "creators" ? x.name : libKey(x.name);
+      const r = (agg[k] ||= { k, name: x.name, role: "", plat: x.plat, items: [] });
+      if (!r.items.includes(it)) r.items.push(it);
+      if (!r.role && x.role) r.role = x.role;
+    }
+  }
+  const rows = Object.values(agg).sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
+  const pic = (r) => (tab === "creators" && avatar(r.name, r.plat)) || thumb(r.items.slice().sort((a, b) => !!a.sensitive - !!b.sensitive || b.useful - a.useful)[0]);
+  const lcard = (r) => `<a class="lcard ${tab === "creators" ? "round" : ""}" href="${tab === "creators" ? `#/browse?author=${enc(r.name)}` : `#/browse?person=${enc(r.k)}`}"><img loading="lazy" src="${esc(pic(r))}" alt="">
+    <b>${tab === "creators" && r.plat !== "facebook" ? "@" : ""}${esc(r.name)}</b>${r.role ? `<small>${esc(r.role)}</small>` : ""}<span class="cnt">${nVideos(r.items.length)}</span></a>`;
+  const t = (k, l) => `<a class="seg-b ${tab === k ? "on" : ""}" href="#/people?t=${k}">${l}</a>`;
+  return `<h1>${L("👥 Creators & experts", "👥 Creatori și experți")}</h1>
+    <div class="seg two">${t("creators", L("🎥 Creators", "🎥 Creatori"))}${t("people", L("👤 Experts cited", "👤 Experți citați"))}</div>
+    <p class="muted small">${rows.length} ${tab === "creators" ? L("creators you saved videos from.", "creatori de la care ai salvat videoclipuri.") : L("therapists, researchers and authors cited in the videos.", "terapeuți, cercetători și autori citați în videoclipuri.")}</p>
+    ${paged(rows, "people:" + tab, lcard, "lgrid")}`;
 }
 function saved() {
   const favs = store.get("favs", []).map((id) => BY_ID[id]).filter(Boolean);
@@ -755,7 +836,9 @@ function settings() {
     : local ? L("✅ Using the key from this computer's local config file (only on this PC).", "✅ Se folosește cheia din fișierul de configurare al acestui calculator (doar pe acest PC).")
     : L("⚪ No key yet.", "⚪ Nicio cheie încă.");
   const books = bookLinks();
+  const nFb = Object.keys(store.get("feedback", {})).length;
   return `<h1>${L("More", "Mai mult")}</h1>
+    <details class="box learn" id="learnBox"><summary><b>${L("🎓 Help & guided tour", "🎓 Ajutor și tur ghidat")}</b></summary>${learnBtns()}</details>
     <div class="box"><h3 style="margin-top:0">🌍 ${L("Language", "Limba")}</h3>
       <div class="langpick"><button class="btn ${LANG === "en" ? "on" : "ghost"}" data-lang="en">🇬🇧 English</button><button class="btn ${LANG === "ro" ? "on" : "ghost"}" data-lang="ro">🇷🇴 Română</button></div>
       <p class="muted">${L("Summaries and tips are translated automatically. Transcripts and original captions stay in the video's language.",
@@ -782,21 +865,249 @@ function settings() {
       <label class="toggle"><input type="checkbox" id="helpOn" ${p.help !== false ? "checked" : ""}> ${L("Show the help bar at the bottom of every page", "Arată bara de ajutor la finalul fiecărei pagini")}</label>
       <p><a href="#/help">${L("See all help lines →", "Vezi toate liniile de ajutor →")}</a></p></div>
     <div class="box" id="backupBox"><h3 style="margin-top:0">💾 ${L("Backup", "Copie de siguranță")}</h3>
-      <p class="muted">${L(`Your saved videos (${store.get("favs", []).length}), notes (${Object.keys(store.get("notes", {})).length}) and settings live only in this browser. Save a copy before changing phones or clearing browser data.`,
-        `Videoclipurile salvate (${store.get("favs", []).length}), notițele (${Object.keys(store.get("notes", {})).length}) și setările stau doar în acest browser. Salvează o copie înainte să schimbi telefonul sau să ștergi datele browserului.`)}</p>
+      <p class="muted">${L(`Your saved videos (${store.get("favs", []).length}), notes (${Object.keys(store.get("notes", {})).length}) and settings live only in this browser. App updates never delete them. You only need a copy in cases like these:`,
+        `Videoclipurile salvate (${store.get("favs", []).length}), notițele (${Object.keys(store.get("notes", {})).length}) și setările stau doar în acest browser. Actualizările aplicației nu le șterg niciodată. Ai nevoie de o copie doar în cazuri ca acestea:`)}</p>
+      <ul class="bkcases">
+        <li>📱 <b>${L("New phone", "Telefon nou")}</b> ${L("or switching to another browser", "sau trecerea pe alt browser")}</li>
+        <li>🧹 <b>${L("Clearing browser data", "Ștergerea datelor din browser")}</b> ${L("(history, cookies, “free up space” apps)", "(istoric, cookie-uri, aplicații de „eliberat spațiu”)")}</li>
+        <li>🍏 <b>${L("iPhone, not added to the home screen", "iPhone, fără scurtătură pe ecran")}</b> ${L("— Safari may delete it after ~7 days without opening the app", "— Safari o poate șterge după ~7 zile în care nu deschizi aplicația")}</li>
+        <li>🕶️ <b>${L("Private / incognito tabs", "File private / incognito")}</b> ${L("— everything is lost when you close them", "— totul se pierde când le închizi")}</li>
+      </ul>
       ${own ? `<label class="toggle"><input type="checkbox" id="bkKey"> ${L("Include my AI key (keep the file private)", "Include și cheia AI (păstrează fișierul doar pentru tine)")}</label>` : ""}
       <div class="row" style="margin-top:8px"><button class="btn" id="bkSave">⬇️ ${L("Save a copy", "Salvează o copie")}</button>
       <button class="btn ghost" id="bkLoad">⬆️ ${L("Restore from a copy", "Restaurează dintr-o copie")}</button>
       <input type="file" id="bkFile" accept=".json,application/json" hidden></div>
       <div id="bkMsg" class="keymsg"></div></div>
+    <div class="box"><h3 style="margin-top:0">${L("🏷️ Topic feedback", "🏷️ Feedback subiecte")}</h3>
+      <p class="muted">${nVideos(nFb)} ${L("with feedback on this device. Feedback is sent when you tap Send on a video's page; you can also copy it from here.", "cu feedback pe acest dispozitiv. Feedback-ul se trimite când apeși Trimite pe pagina videoclipului; îl poți copia și de aici.")}</p>
+      <button class="btn" id="exportFb" ${nFb ? "" : "disabled"}>${L("Copy feedback", "Copiază feedback-ul")}</button>
+      <button class="btn ghost" id="clearFb" ${nFb ? "" : "disabled"}>${L("Clear", "Șterge")}</button></div>
+    <div class="box"><h3 style="margin-top:0">${L("👥 Creators & experts", "👥 Creatori și experți")}</h3>
+      <p><a href="#/people">${L("All creators you saved videos from →", "Toți creatorii de la care ai salvat videoclipuri →")}</a><br><a href="#/people?t=people">${L("Experts cited in the videos →", "Experții citați în videoclipuri →")}</a></p></div>
     <div class="box"><h3 style="margin-top:0">${L("📊 Topics overview", "📊 Prezentare subiecte")}</h3>${SECTIONS.map((s) => `<h3>${secIcon(s)} ${esc(secName(s))}</h3><table>${Object.keys(CAT).filter((c) => CATSEC[c] === s).map((c) =>
       `<tr><td>${CAT_ICON[c] || ""} <a href="#/browse?cat=${c}">${esc(catName(c))}</a><div class="muted">${esc(catDesc(c))}</div></td><td>${counts[c] || 0}</td></tr>`).join("")}</table>`).join("")}
       <p><a href="#/collections">${L("All collections (tags) →", "Toate colecțiile (etichete) →")}</a></p></div>`;
 }
 
+/* ---------- guided tour, welcome & modals ---------- */
+const learnBtns = () => `<div class="learnrow"><button class="btn" data-tour="quick">${L("🧭 Quick tour", "🧭 Tur rapid")}</button><button class="btn ghost" data-tour="full">${L("🗺️ Full tour", "🗺️ Tur complet")}</button></div>`;
+function modal(html, cls = "") {
+  closeModal();
+  document.body.insertAdjacentHTML("beforeend", `<div class="modal" data-modalbg><div class="modal-card ${cls}" role="dialog" aria-modal="true">
+    <button class="modal-x" data-modalclose aria-label="${L("Close", "Închide")}">✕</button>${html}</div></div>`);
+}
+function closeModal() { const m = $(".modal"); if (m) { m.remove(); store.set("tourSeen", 1); } }
+function maybeWelcome() {
+  if (store.get("tourSeen") || location.href.includes("notour") || TOUR) return;
+  modal(`<h2>${L("👋 New here? Want a quick tour?", "👋 Ești nou aici? Vrei un tur rapid?")}</h2>
+    <p>${L("I'll show you the most useful parts, one at a time.", "Îți arăt pe rând cele mai utile părți.")}</p>
+    <div class="welcome"><button class="btn" data-tour="quick">${L("🧭 Quick tour (1 min)", "🧭 Tur rapid (1 min)")}</button>
+      <button class="btn ghost" data-tour="full">${L("🗺️ Full tour (3 min)", "🗺️ Tur complet (3 min)")}</button>
+      <button class="btn ghost" data-modalclose>${L("No thanks", "Nu, mulțumesc")}</button></div>
+    <p class="muted small">${L("You can start it anytime from 🎓 Guide at the top or from More.", "Îl poți porni oricând din 🎓 Ghid, sus, sau din Mai mult.")}</p>`, "welcome");
+}
+const tourItem = () => "#/item/" + encodeURIComponent((visible().find((i) => !i.sensitive && i.resources.length && i.scripts.length && i.useful >= 4)
+  || visible().find((i) => !i.sensitive) || ITEMS[0] || {}).id);
+const boxOf = (s) => () => $(s)?.closest(".box");
+const FB_OFF_DONE = () => L("✓ Reported as not about therapy, ADHD or couples. Thank you!", "✓ Raportat ca nefiind despre terapie, ADHD sau cupluri. Mulțumim!");
+// q: also in the quick tour; r: route to open first; s: selector or function returning the element; x: text (string or fn(full)); if: only when it returns true.
+const TOUR_STEPS = [
+  { q: 1, r: "#/", s: "#q", t: L("🔍 Ask or search anything", "🔍 Întreabă sau caută orice"),
+    x: () => L("Type a question or just a word here — about anxiety, boundaries, ADHD, arguments, anything. Typos and mixing Romanian with English are fine.",
+      "Scrie aici o întrebare sau doar un cuvânt — despre anxietate, limite, ADHD, certuri, orice. Greșelile de scriere și amestecul de română cu engleză sunt în regulă.")
+      + " " + (apiKey() ? L("You'll also get a short AI answer with sources.", "Primești și un răspuns scurt de la AI, cu surse.")
+      : L("Want written answers too? Add a free AI key in More.", "Vrei și răspunsuri scrise? Adaugă o cheie AI gratuită în Mai mult.")) },
+  { r: "#/", s: ".askcard", t: L("💡 Not sure what to ask?", "💡 Nu știi ce să întrebi?"),
+    x: L("Example questions change here every few seconds. Tap one to see how searching works.", "Aici apar pe rând întrebări-exemplu. Atinge una ca să vezi cum funcționează căutarea.") },
+  { q: 1, r: "#/", s: ".secgrid", t: L("🧭 Three sections", "🧭 Trei secțiuni"),
+    x: L("Everything is split into <b>Therapy & mental health</b>, <b>ADHD</b> and <b>Couples & relationships</b>. Tap a section to see its topics.",
+      "Totul e împărțit în <b>Terapie și sănătate mintală</b>, <b>ADHD</b> și <b>Cupluri și relații</b>. Atinge o secțiune ca să-i vezi subiectele.") },
+  { r: "#/", s: ".chips.quick", t: L("👥 Who it's for", "👥 Pentru cine e"),
+    x: L("Shortcuts to videos for women, men, couples or adults with ADHD, plus videos with exact words to say or exercises to try.",
+      "Scurtături spre videoclipuri pentru femei, bărbați, cupluri sau adulți cu ADHD, plus videoclipuri cu cuvinte exacte de spus sau exerciții de încercat.") },
+  { q: 1, s: ".tabs", t: L("🧭 Main menu", "🧭 Meniul principal"),
+    x: L("These buttons are always at the bottom: Home, Browse, Resources, Saved and More.", "Aceste butoane sunt mereu jos: Acasă, Explorează, Resurse, Salvate și Mai mult.") },
+  { r: "#/browse?sec=therapy", s: () => { const d = $(".filters"); if (d) d.open = true; return $(".filters .row"); }, t: L("🗂️ Filters", "🗂️ Filtre"),
+    x: L("Section, topic, type of video (advice, what to say, exercise…) and who it's for. Use one or combine them.",
+      "Secțiune, subiect, tipul videoclipului (sfaturi, ce să spui, exercițiu…) și pentru cine e. Folosește unul sau combină-le.") },
+  { r: "#/browse?sec=therapy", s: () => { const d = $(".filters"); if (d) d.open = true; return $(".filters .qchips"); }, t: L("✨ Quick filters", "✨ Filtre rapide"),
+    x: L("One tap: most useful, ★4+ only, videos with “say this” or exercises, hide sensitive subjects, health topics, language or platform. Tap again to turn it off.",
+      "O singură atingere: cele mai utile, doar ★4+, videoclipuri cu „spune așa” sau exerciții, ascunde subiectele sensibile, subiecte de sănătate, limbă sau platformă. Atinge din nou ca să-l oprești.") },
+  { q: 1, r: tourItem, s: ".pl", t: L("▶️ Watch it right here", "▶️ Privește direct aici"),
+    x: L("Tap the video to play the original post inside the app. Source opens it on Instagram, TikTok or Facebook.",
+      "Atinge videoclipul ca să pornești postarea originală direct în aplicație. Sursa o deschide pe Instagram, TikTok sau Facebook.") },
+  { r: tourItem, s: ".jump", t: L("⚡ Jump to what you need", "⚡ Sari direct unde vrei"),
+    x: L("These buttons take you straight to the summary, the resources, the transcript or the feedback box.", "Aceste butoane te duc direct la rezumat, la resurse, la transcriere sau la feedback.") },
+  { q: 1, r: tourItem, s: "#sumBox", t: L("📝 The summary", "📝 Rezumatul"),
+    x: L("Every video comes with a short summary, the key points, and often exactly what to say (💬) or an exercise to try (🧘).",
+      "Fiecare videoclip are un rezumat scurt, ideile principale și, de multe ori, exact ce să spui (💬) sau un exercițiu de încercat (🧘).") },
+  { q: 1, r: tourItem, s: "#fav", t: L("❤️ Save it", "❤️ Salvează"),
+    x: (full) => L("Tap Save (or the heart on the video) to keep it. You'll find everything in the Saved tab.", "Atinge Salvează (sau inima de pe video) ca să-l păstrezi. Le găsești pe toate în fila Salvate.")
+      + (full ? " " + L("Follow opens the creator's profile.", "Urmărește deschide profilul creatorului.") : "") },
+  { r: tourItem, s: "#resBox", t: L("📚 Books, apps & courses", "📚 Cărți, aplicații și cursuri"),
+    x: L("Resources mentioned in the video, each marked free, freemium or paid.", "Resursele menționate în videoclip, fiecare marcată gratuită, freemium sau cu plată.") },
+  { r: tourItem, s: "#note", t: L("✏️ My note", "✏️ Notița mea"),
+    x: L("Write a private note for yourself. It's saved automatically, only on this device.", "Scrie-ți o notiță personală. Se salvează automat, doar pe acest dispozitiv.") },
+  { r: tourItem, s: "#fbBox > summary", t: L("💬 Feedback", "💬 Feedback"),
+    x: L("Video not about therapy, ADHD or couples, or in the wrong topic? Tell us here — it's sent automatically.",
+      "Videoclipul nu e despre terapie, ADHD sau cupluri, sau e la subiectul greșit? Spune-ne aici — se trimite automat.") },
+  { q: 1, r: "#/resources", s: ".seg", t: L("📚 Resources", "📚 Resurse"),
+    x: L("All the books, apps, podcasts, courses and tools from the videos. Filter by free 🆓, freemium or paid, by section or by kind.",
+      "Toate cărțile, aplicațiile, podcasturile, cursurile și instrumentele din videoclipuri. Filtrează după gratuit 🆓, freemium sau cu plată, după secțiune sau după fel.") },
+  { r: "#/saved", s: '.tabs a[data-tab="saved"]', t: L("❤️ Saved", "❤️ Salvate"),
+    x: L("Everything you save and every note you write ends up here.", "Tot ce salvezi și toate notițele tale ajung aici.") },
+  { q: 1, r: "#/", s: () => [...document.querySelectorAll(".tile2")].find((a) => a.href.includes("book/")), if: () => BOOK.en || BOOK.ro, t: L("📖 The Book", "📖 Cartea"),
+    x: L("All the best ideas from the videos in one PDF, in English or Romanian. Handy to read offline.", "Cele mai bune idei din videoclipuri într-un singur PDF, în engleză sau română. Util de citit offline.") },
+  { q: 1, s: "#langBtn", t: L("🌍 Language", "🌍 Limba"),
+    x: L("Switch the whole app between English (EN) and Romanian (RO) with one tap.", "Schimbă toată aplicația între engleză (EN) și română (RO) cu o singură atingere.") },
+  { q: 1, r: "#/", s: "#factBtn", t: L("💡 Idea of the day", "💡 Ideea zilei"),
+    x: L("Tap the bulb for a new idea from the videos every day. It wiggles until you've read today's.", "Atinge becul pentru o idee nouă din videoclipuri, în fiecare zi. Se mișcă până citești ideea de azi.") },
+  { q: 1, s: "#tutBtn", t: L("🎓 Guide", "🎓 Ghid"),
+    x: L("The tours are always here, if you want to see something again.", "Tururile sunt mereu aici, dacă vrei să revezi ceva.") },
+  { q: 1, r: "#/settings", s: boxOf("#aiOn"), t: L("✨ Ask AI (optional)", "✨ Întreabă AI-ul (opțional)"),
+    x: () => L("Get a free Google Gemini key at " + keyLink() + ", tap Create API key, copy it and paste it here. Then you get written answers with sources. It stays only on this device.",
+      "Ia o cheie Google Gemini gratuită de pe " + keyLink() + ", apasă Create API key, copiaz-o și lipește-o aici. Apoi primești răspunsuri scrise, cu surse. Rămâne doar pe acest dispozitiv.") },
+  { r: "#/settings", s: boxOf("#helpOn"), t: L("🆘 Help lines", "🆘 Linii de ajutor"),
+    x: L("Pick the country you live in for the right emergency number and help lines. You can also hide the help bar here.",
+      "Alege țara în care locuiești, pentru numărul de urgență și liniile de ajutor potrivite. Tot aici poți ascunde bara de ajutor.") },
+  { q: 1, r: "#/settings", s: boxOf("#bkSave"), t: L("💾 Keep a backup", "💾 Păstrează o copie"),
+    x: L("Your saved videos, notes and settings live only in this browser. Save a copy now and then, and restore it on a new phone or if the browser data is cleared.",
+      "Videoclipurile salvate, notițele și setările stau doar în acest browser. Salvează din când în când o copie și restaureaz-o pe un telefon nou sau dacă se șterg datele browserului.") },
+  { q: 1, t: L("📲 Add it to your home screen", "📲 Pune-o pe ecranul telefonului"),
+    x: L("So it opens like an app, with one tap:<br><b>iPhone (Safari):</b> Share ⬆️ → Add to Home Screen.<br><b>Android (Chrome):</b> ⋮ → Add to home screen → <b>Create shortcut</b>.<br><b>Computer (Chrome):</b> ⋮ → Cast, save and share → Create shortcut (or Ctrl + D to bookmark it).",
+      "Ca să se deschidă ca o aplicație, dintr-o atingere:<br><b>iPhone (Safari):</b> Partajare ⬆️ → Adaugă pe ecranul principal.<br><b>Android (Chrome):</b> ⋮ → Adaugă pe ecranul de pornire → <b>Creează o comandă rapidă</b>.<br><b>Calculator (Chrome):</b> ⋮ → Proiectează, salvează și trimite → Creează o comandă rapidă (sau Ctrl + D ca s-o salvezi).") },
+  { q: 1, r: "#/", s: ".helpbar", t: L("🆘 Help is always close", "🆘 Ajutorul e mereu aproape"),
+    x: L("At the bottom of every page: the emergency number and help lines. You can restart this tour anytime from 🎓 Guide.",
+      "La finalul fiecărei pagini: numărul de urgență și liniile de ajutor. Poți reporni turul oricând din 🎓 Ghid.") },
+];
+let TOUR = null;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function startTour(kind) {
+  closeModal(); store.set("tourSeen", 1);
+  TOUR?.el.remove();
+  const full = kind === "full", el = document.createElement("div");
+  el.className = "tour busy";
+  el.innerHTML = `<div class="tour-ring"></div><div class="tour-card" role="dialog" aria-modal="true" aria-live="polite"></div>`;
+  document.body.append(el);
+  TOUR = { full, el, steps: TOUR_STEPS.filter((s) => (full || s.q) && (!s.if || s.if())), i: 0, n: 0, target: null };
+  tourGo(0);
+}
+async function tourGo(i) {
+  const T = TOUR;
+  if (!T || i < 0) return;
+  if (i >= T.steps.length) return endTour();
+  const st = T.steps[i], n = ++T.n;
+  T.i = i; T.target = null; T.el.classList.add("busy");
+  $(".modal")?.remove();
+  const r = typeof st.r === "function" ? st.r() : st.r;
+  if (r && (location.hash || "#/") !== r) {
+    location.hash = r;
+    await new Promise((ok) => { addEventListener("hashchange", () => setTimeout(ok), { once: true }); setTimeout(ok, 600); });
+  }
+  const find = () => { if (!st.s) return null; const e = typeof st.s === "function" ? st.s() : $(st.s); return e && e.getClientRects().length ? e : null; };
+  let el = find();
+  for (let w = 0; st.s && !el && w < 25; w++) { await sleep(100); el = find(); }
+  if (T !== TOUR || n !== T.n) return;
+  T.target = el;
+  const last = i === T.steps.length - 1, c = $(".tour-card", T.el);
+  c.innerHTML = `<button class="tour-x" data-tourend aria-label="${L("Skip the tour", "Sari peste tur")}">✕</button>
+    <div class="tour-prog"><span style="width:${((i + 1) / T.steps.length) * 100}%"></span></div><small class="tour-n">${i + 1} / ${T.steps.length}</small>
+    <h3>${st.t}</h3><p>${typeof st.x === "function" ? st.x(T.full) : st.x}</p>
+    <div class="tour-btns"><button class="tour-skip" data-tourend>${L("Skip", "Sari peste")}</button>
+      ${i ? `<button class="btn ghost" data-tourprev>${L("← Back", "← Înapoi")}</button>` : ""}
+      <button class="btn" data-tournext>${last ? L("Done ✓", "Gata ✓") : L("Next →", "Înainte →")}</button></div>`;
+  if (el && !el.closest(".top,.tabs")) {
+    el.scrollIntoView({ block: "center" });
+    // If the card fits neither below nor above, scroll the target up (not under the header) to make room below it.
+    const r = el.getBoundingClientRect(), ch = c.offsetHeight + 30, minTop = $(".top").offsetHeight + ($(".backbar")?.offsetHeight || 0) + 12;
+    if (r.bottom + ch > innerHeight && r.top - ch < 10) scrollBy(0, Math.min(r.bottom + ch - innerHeight, r.top - minTop));
+  }
+  T.el.classList.remove("busy");
+  tourPlace();
+  $("[data-tournext]", c).focus({ preventScroll: true });
+}
+function tourPlace() {
+  if (!TOUR) return;
+  const ring = $(".tour-ring", TOUR.el), c = $(".tour-card", TOUR.el), el = TOUR.target, vw = innerWidth, vh = innerHeight, m = 10;
+  const r = el && el.isConnected ? el.getBoundingClientRect() : null, cw = c.offsetWidth, ch = c.offsetHeight;
+  TOUR.el.classList.toggle("nospot", !r);
+  if (!r) { c.style.left = (vw - cw) / 2 + "px"; c.style.top = Math.max(m, (vh - ch) / 2) + "px"; return; }
+  const x1 = Math.max(3, r.left - 6), y1 = Math.max(3, r.top - 6), x2 = Math.min(vw - 3, r.right + 6), y2 = Math.min(vh - 3, r.bottom + 6);
+  Object.assign(ring.style, { left: x1 + "px", top: y1 + "px", width: Math.max(0, x2 - x1) + "px", height: Math.max(0, y2 - y1) + "px" });
+  const top = y2 + 12 + ch <= vh - m ? y2 + 12 : y1 - 12 - ch >= m ? y1 - 12 - ch : vh - ch - m;
+  c.style.top = Math.max(m, top) + "px";
+  c.style.left = Math.max(m, Math.min((x1 + x2 - cw) / 2, vw - cw - m)) + "px";
+}
+function endTour() {
+  if (!TOUR) return;
+  TOUR.el.remove(); TOUR = null; $(".modal")?.remove();
+  for (const k in SCROLL) delete SCROLL[k];
+  (location.hash || "#/") === "#/" ? scrollTo(0, 0) : (location.hash = "#/");
+}
+addEventListener("resize", tourPlace);
+addEventListener("scroll", tourPlace, { passive: true });
+// Feedback goes to the same Google Form → private Google Sheet as the Parenting Library, tagged "THERAPY" so the rows can be told apart.
+const ADMIN_HASH = "764489e3fd591df44410c8d75100336c18aa393110a566d07db75fdb1b94e479";
+const FB_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSc_RvZrau3SGez2IiVUOMJZ-FGIMv3Wkn1B1XBQUb3nZ1gF_w/formResponse";
+function sendFb(id, type, note, admin) {
+  type = "therapy · " + type;
+  if (admin) type = "⭐ BIANCA · " + type;
+  const b = new URLSearchParams({ "entry.2021367569": "THERAPY | " + id + " | " + (BY_ID[id]?.title || ""), "entry.1139664319": type, "entry.239655636": note || "" });
+  return fetch(FB_FORM, { method: "POST", mode: "no-cors", body: b }).then(() => true, () => false);
+}
+
 /* ---------- events ---------- */
 document.addEventListener("click", async (e) => {
   const t = e.target;
+  const tb = t.closest("[data-tour]");
+  if (tb) { startTour(tb.dataset.tour); return; }
+  if (t.closest("#tutBtn") && !TOUR) { modal(`<h2>${L("🎓 Guide", "🎓 Ghid")}</h2><p class="muted">${L("Pick a guided tour of the app: the quick one shows the essentials, the full one shows everything.", "Alege un tur ghidat al aplicației: cel rapid arată esențialul, cel complet arată tot.")}</p>${learnBtns()}`); return; }
+  if (t.closest("[data-modalclose]") || t.matches("[data-modalbg]")) { closeModal(); return; }
+  if (TOUR) {
+    e.preventDefault();
+    if (t.closest("[data-tournext]")) tourGo(TOUR.i + 1);
+    else if (t.closest("[data-tourprev]")) tourGo(TOUR.i - 1);
+    else if (t.closest("[data-tourend]")) endTour();
+    return;
+  }
+  if (t.closest("#factBtn")) { store.set("factDay", todayN()); factState(); showFact(); return; }
+  if (t.closest("[data-newseen]")) store.set("newSeen", t.closest("[data-newseen]").dataset.newseen);
+  if (t.id === "exportFb") {
+    const txt = JSON.stringify(store.get("feedback", {}), null, 1);
+    try { await navigator.clipboard.writeText(txt); t.textContent = L("Copied ✓", "Copiat ✓"); }
+    catch { const w = window.open(); w.document.body.innerText = txt; }
+    return;
+  }
+  if (t.id === "clearFb") { if (confirm(L("Clear all topic feedback on this device?", "Ștergi tot feedback-ul pentru subiecte de pe acest dispozitiv?"))) { store.set("feedback", {}); route(true); } return; }
+  if (t.id === "fbLock") { t.hidden = true; $("#fbPw").hidden = false; $("#fbPw").focus(); return; }
+  if (t.id === "fbOff" || t.id === "fbSend") {
+    const off = t.id === "fbOff";
+    if (!off && !$("#fbCat").value && !$("#fbNote").value.trim()) { $("#fbNote").focus(); return; }
+    modal(`<h2>${off ? L("Report this video as not about therapy, ADHD or couples?", "Raportezi acest videoclip ca nefiind despre terapie, ADHD sau cupluri?") : L("Send this feedback?", "Trimiți acest feedback?")}</h2>
+      <div class="fbconf"><button class="btn ghost" data-modalclose>${L("Cancel", "Anulează")}</button><button class="btn" id="fbGo" data-off="${off ? 1 : ""}">${off ? L("Report", "Raportează") : L("Send", "Trimite")}</button></div>
+      <div class="fblock"><input type="password" id="fbPw" inputmode="numeric" autocomplete="off" hidden aria-label="code"><button id="fbLock" aria-label="code">🔒</button><span id="fbPwErr"></span></div>`);
+    return;
+  }
+  if (t.id === "fbGo") {
+    const id = decodeURIComponent(location.hash.split("/")[2] || ""), fb = store.get("feedback", {}), cur = fb[id] || { title: BY_ID[id]?.title, was: BY_ID[id]?.category };
+    const off = !!t.dataset.off, cat = $("#fbCat").value, note = $("#fbNote").value.trim(), pw = $("#fbPw").value;
+    let admin = false;
+    if (pw) {
+      const hx = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("parenting-lib:" + pw)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hx !== ADMIN_HASH) { $("#fbPwErr").textContent = "✗"; return; }
+      admin = true;
+    }
+    t.disabled = true;
+    const ok = await sendFb(id, off ? "not_therapy" : "category: " + (cat || "-"), off ? "" : note, admin);
+    $(".modal")?.remove();
+    if (!ok) { alert(L("Couldn't send — check your internet and try again.", "Nu s-a putut trimite — verifică internetul și încearcă din nou.")); return; }
+    off ? (cur.off = true) : (cur.sent = true);
+    fb[id] = cur; store.set("feedback", fb);
+    const b = $("#fbOff");
+    if (off && b) b.disabled = true, b.textContent = FB_OFF_DONE(), b.classList.remove("soft");
+    else if ($("#fbSent")) $("#fbSent").textContent = L("✓ Sent. Thank you!", "✓ Trimis. Mulțumim!");
+    return;
+  }
   const more = t.closest("[data-more]");
   if (more) { paged.state[more.dataset.more] += 30; route(true); return; }
   if (t.closest("[data-shuffle]")) { e.preventDefault(); BEST_SEED = Math.random(); route(true); return; }
@@ -847,7 +1158,7 @@ document.addEventListener("click", async (e) => {
   if (t.id === "bkSave") {
     const settings = { ...store.get("settings", {}) };
     if (!$("#bkKey")?.checked) delete settings.key;
-    const data = { app: "therapy-library", version: 1, saved: new Date().toISOString(), favs: store.get("favs", []), notes: store.get("notes", {}), settings };
+    const data = { app: "therapy-library", version: 1, saved: new Date().toISOString(), favs: store.get("favs", []), notes: store.get("notes", {}), feedback: store.get("feedback", {}), settings };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
     a.download = `therapy-library-backup-${data.saved.slice(0, 10)}.json`;
@@ -868,6 +1179,7 @@ document.addEventListener("change", async (e) => {
       (d.favs || []).forEach((id) => favs.includes(id) || favs.push(id));
       store.set("favs", favs);
       store.set("notes", { ...store.get("notes", {}), ...(d.notes || {}) });
+      store.set("feedback", { ...(d.feedback || {}), ...store.get("feedback", {}) });
       const s = store.get("settings", {}), bs = d.settings || {};
       store.set("settings", { ...bs, ...s, key: s.key || bs.key });
       route(true);
@@ -891,11 +1203,25 @@ document.addEventListener("change", async (e) => {
   location.hash = "#/browse?" + p;
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id !== "note") return;
   const id = decodeURIComponent(location.hash.split("/")[2] || "");
-  const n = store.get("notes", {}); e.target.value ? (n[id] = e.target.value) : delete n[id]; store.set("notes", n);
+  if (e.target.id === "note") { const n = store.get("notes", {}); e.target.value ? (n[id] = e.target.value) : delete n[id]; store.set("notes", n); }
+  if (e.target.id === "fbNote" || e.target.id === "fbCat") {
+    const fb = store.get("feedback", {}), old = fb[id] || {};
+    const cur = { cat: $("#fbCat").value, note: $("#fbNote").value };
+    cur.cat || cur.note || old.off ? (fb[id] = { ...old, ...cur, title: BY_ID[id]?.title, was: BY_ID[id]?.category }) : delete fb[id];
+    store.set("feedback", fb);
+  }
 });
-addEventListener("keydown", (e) => { if (e.key === "Escape" && document.activeElement?.id === "q") $("#q").blur(); });
+addEventListener("keydown", (e) => {
+  if (TOUR) {
+    if (e.key === "Escape") endTour();
+    else if (e.key === "ArrowRight") tourGo(TOUR.i + 1);
+    else if (e.key === "ArrowLeft") tourGo(TOUR.i - 1);
+    else return;
+    e.preventDefault();
+  } else if (e.key === "Escape" && $(".modal")) closeModal();
+  else if (e.key === "Escape" && document.activeElement?.id === "q") $("#q").blur();
+});
 
 /* ---------- router ---------- */
 let NAV = 0, LAST_Y = 0;
@@ -927,12 +1253,12 @@ function route(keepScroll) {
   const params = new URLSearchParams(qs || "");
   const parts = path.split("/").filter(Boolean);
   const tab = parts[0] || "home";
-  const navTab = tab === "res" ? "resources" : tab;
+  const navTab = tab === "res" || tab === "people" ? "resources" : tab;
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === navTab));
   $("#q").value = params.get("q") || "";
   AFTER = [];
   const html = tab === "item" ? item(decodeURIComponent(parts[1] || "")) : tab === "browse" ? browse(params) : tab === "resources" ? resources(params)
-    : tab === "res" ? resPage(decodeURIComponent(parts[1] || "")) : tab === "collections" ? collections() : tab === "saved" ? saved()
+    : tab === "res" ? resPage(decodeURIComponent(parts[1] || "")) : tab === "collections" ? collections() : tab === "people" ? peoplePage(params) : tab === "saved" ? saved()
     : tab === "settings" ? settings() : tab === "help" ? helpPage() : home();
   const y = scrollY;
   const root = ["home", "saved", "settings"].includes(tab) || (tab === "resources" && ![...params.keys()].length) || (tab === "browse" && ![...params.keys()].length);
@@ -965,11 +1291,13 @@ function shellText() {
   $(".brand span").textContent = "Biblioteca de terapie";
   document.title = "Biblioteca de terapie";
   $("#q").placeholder = "Întreabă sau caută orice…";
+  if ($("#tutBtn span")) $("#tutBtn span").textContent = "Ghid";
+  $("#tutBtn")?.setAttribute("aria-label", "Ghid și tur");
   const tabs = { home: "Acasă", browse: "Explorează", resources: "Resurse", saved: "Salvate", settings: "Mai mult" };
   document.querySelectorAll(".tabs a").forEach((a) => { const s = a.querySelector("span"); if (s) s.textContent = tabs[a.dataset.tab]; });
 }
 shellText();
-load();
+load().then(maybeWelcome);
 
 document.addEventListener("scroll", (e) => {
   const tr = e.target;
