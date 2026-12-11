@@ -27,6 +27,7 @@ const getJSON = (u, d) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.
 const exists = (u) => fetch(u, { method: "HEAD", cache: "no-cache" })
   .then((r) => r.ok && !/text\/html/i.test(r.headers.get("content-type") || "")).catch(() => false);
 
+let SLIDES = {};
 let ITEMS = [], BY_ID = {}, TAX = {}, CAT = {}, CATSEC = {}, SECDESC = {}, LIBIMG = {}, AVATAR = {}, EMB = null, RES = null, BOOK = {};
 const avatar = (a, p) => AVATAR[`${p}:${a}`] || "";
 
@@ -83,14 +84,14 @@ const inCat = (it, c) => it.category === c || it.topics.includes(c);
 const inSec = (it, s) => it.section === s || it.sections.includes(s);
 const visible = () => ITEMS.filter((i) => i.category !== "off-topic");
 const at = (it) => (it.platform === "facebook" ? "" : "@") + esc(it.author || it.author_name || "");
-const PH = "data:image/svg+xml," + enc(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 140"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe9e0"/><stop offset="1" stop-color="#e7e1f3"/></linearGradient></defs><rect width="90" height="140" fill="url(#g)"/><text x="45" y="80" font-size="30" text-anchor="middle">🌿</text></svg>`);
+const PH = "data:image/svg+xml," + enc(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 140"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efe8f8"/><stop offset="1" stop-color="#fbeae3"/></linearGradient></defs><rect width="90" height="140" fill="url(#g)"/><text x="45" y="80" font-size="30" text-anchor="middle">🌿</text></svg>`);
 const thumb = (it) => it.thumb || PH;
 // Missing thumbnails / covers fall back to a calm placeholder instead of a broken image.
 document.addEventListener("error", (e) => { const t = e.target; if (t.tagName === "IMG" && t.src !== PH) { t.src = PH; t.classList.add("ph"); } }, true);
 
 async function load() {
-  const [items, tax, lib, av, ro, en, ro2] = await Promise.all([getJSON("data/items.json", []), getJSON("data/taxonomy.json", {}),
-    getJSON("data/lib_images.json", {}), getJSON("data/avatars.json", {}),
+  const [items, tax, lib, av, , ro, en, ro2] = await Promise.all([getJSON("data/items.json", []), getJSON("data/taxonomy.json", {}),
+    getJSON("data/lib_images.json", {}), getJSON("data/avatars.json", {}), getJSON("data/slides.json", {}).then((x) => { SLIDES = x || {}; }),
     LANG === "ro" ? getJSON("data/ro.json?v=" + Date.now(), null) : null,
     exists("book/therapy_book_en.pdf"), exists("book/therapy_book_ro.pdf")]);
   ITEMS = Array.isArray(items) ? items : []; TAX = tax || {}; LIBIMG = lib || {}; AVATAR = av || {}; RO = ro; BOOK = { en, ro: ro2 };
@@ -633,7 +634,15 @@ function embedShape(it, src) {
   return "v916";
 }
 const openLabel = (it) => `${L("Open on", "Deschide pe")} ${PLAT[it.platform] || L("the original site", "site-ul original")} ↗`;
+function gallery(it) {
+  const n = SLIDES[it.id], dots = Array.from({ length: n }, (_, k) => `<i${k ? "" : ' class="on"'}></i>`).join("");
+  const imgs = Array.from({ length: n }, (_, k) => `<img loading="${k < 2 ? "eager" : "lazy"}" src="media/slides/${it.id}/${String(k + 1).padStart(2, "0")}.jpg" alt="${k + 1}/${n}">`).join("");
+  return `<div class="gal" data-n="${n}"><div class="gtrack">${imgs}</div>
+    <button class="gnav prev" type="button" data-gal="-1" aria-label="Previous"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="gnav next" type="button" data-gal="1" aria-label="Next"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="gdots">${dots}</div><span class="gcount">1/${n}</span></div>`;
+}
 function player(it) {
+  if (SLIDES[it.id]) return gallery(it);
   const src = embedSrc(it);
   if (!src) return `<a class="poster solo" href="${esc(it.url)}" target="_blank" rel="noopener"><img src="${esc(thumb(it))}" alt=""><span class="pbtn">↗</span></a>`;
   return `<div class="emb ${embedShape(it, src)}" data-src="${esc(src)}"><button class="poster" type="button" data-play aria-label="${L("Play", "Redă")}">
@@ -793,6 +802,8 @@ document.addEventListener("click", async (e) => {
   if (t.closest("[data-shuffle]")) { e.preventDefault(); BEST_SEED = Math.random(); route(true); return; }
   if (t.closest("[data-ask]")) { runAsk(t.closest("[data-ask]").dataset.ask); return; }
   if (t.closest("[data-play]")) { playEmbed(t.closest(".emb")); return; }
+  const gb = t.closest("[data-gal]");
+  if (gb) { const tr = gb.closest(".gal").querySelector(".gtrack"); tr.scrollBy({ left: tr.clientWidth * +gb.dataset.gal, behavior: "smooth" }); return; }
   if (t.closest(".reminder")) { t.closest(".reminder").classList.toggle("open"); return; }
   const jb = t.closest("[data-jump]");
   if (jb) { const d = document.getElementById(jb.dataset.jump); if (d && !d.closest("[hidden]")) { if (d.tagName === "DETAILS") d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
@@ -951,7 +962,7 @@ function shellText() {
   $("#langBtn").innerHTML = `<span class="${LANG === "en" ? "on" : ""}">EN</span><span class="${LANG === "ro" ? "on" : ""}">RO</span>`;
   $("#langBtn").setAttribute("aria-label", LANG === "ro" ? "Switch to English" : "Schimbă în română");
   if (LANG !== "ro") return;
-  $(".brand").textContent = "🌿 Biblioteca de terapie";
+  $(".brand span").textContent = "Biblioteca de terapie";
   document.title = "Biblioteca de terapie";
   $("#q").placeholder = "Întreabă sau caută orice…";
   const tabs = { home: "Acasă", browse: "Explorează", resources: "Resurse", saved: "Salvate", settings: "Mai mult" };
@@ -959,3 +970,11 @@ function shellText() {
 }
 shellText();
 load();
+
+document.addEventListener("scroll", (e) => {
+  const tr = e.target;
+  if (!tr.classList || !tr.classList.contains("gtrack")) return;
+  const g = tr.closest(".gal"), i = Math.round(tr.scrollLeft / tr.clientWidth);
+  g.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i));
+  g.querySelector(".gcount").textContent = `${i + 1}/${g.dataset.n}`;
+}, true);

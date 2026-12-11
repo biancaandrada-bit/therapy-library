@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f6f1">
+<meta name="theme-color" content="#fbf7f3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Therapy">
 <meta name="robots" content="noindex, nofollow">
 <title>Therapy Library</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="logo.svg">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
-  <div class="toprow"><a href="#/" class="brand">🌿 Therapy Library</a>
+  <div class="toprow"><a href="#/" class="brand"><img src="logo.svg" alt=""><span>Therapy Library</span></a>
     <div class="topbtns"><button id="langBtn" class="langbtn" type="button"><span>EN</span><span>RO</span></button></div></div>
   <form id="searchForm" class="search">
     <input id="q" type="search" placeholder="Ask or search anything…" autocomplete="off" enterkeyhint="search">
@@ -22,14 +22,14 @@
 </header>
 <main id="view"></main>
 <nav class="tabs">
-  <a href="#/" data-tab="home">🏠<span>Home</span></a>
-  <a href="#/browse" data-tab="browse">🗂️<span>Browse</span></a>
-  <a href="#/resources" data-tab="resources">📚<span>Resources</span></a>
-  <a href="#/saved" data-tab="saved">❤️<span>Saved</span></a>
-  <a href="#/settings" data-tab="settings">⚙️<span>More</span></a>
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+  <a href="#/browse" data-tab="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Browse</span></a>
+  <a href="#/resources" data-tab="resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Resources</span></a>
+  <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Saved</span></a>
+  <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></a>
 </nav>
 <!-- Local testing only: may hold a Gemini key (window.LOCAL_GEMINI_KEY). Missing on the published site, which is fine. -->
 <script src="config.local.js" onerror="void 0"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
