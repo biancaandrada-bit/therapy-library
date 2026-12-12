@@ -562,9 +562,12 @@ function home() {
   return `<div class="hello"><h1>${L("Hi! 👋", "Bună! 👋")}</h1><span class="muted">${vis.length} ${L("videos, summarised & organised", "videoclipuri, rezumate și organizate")}</span>
     <button id="factBtn" class="factbtn" type="button" aria-label="${L("Idea of the day", "Ideea zilei")}" title="${L("Idea of the day", "Ideea zilei")}">💡</button></div>
     ${newPill()}
+    ${calmBtn()}
     <div class="askcard"><b>✨ ${L("Ask anything", "Întreabă orice")}</b><span class="muted">${L("e.g.", "ex.")}</span>
       <a class="chip soft" id="exRot" href="#/browse?q=${enc(ex[0])}">${esc(ex[0])}</a></div>
+    ${moodPicker()}
     <div class="secgrid">${secCards}</div>
+    ${toolTiles()}
     ${quick ? `<div class="chips quick">${quick}</div>` : ""}
     ${extra}
     ${recentRow}
@@ -625,7 +628,8 @@ function browse(params) {
   if (f.sec && !f.cat && !f.q) {
     const vis = visible().filter((i) => inSec(i, f.sec)), used = new Set();
     const cats = Object.keys(CAT).filter((c) => CATSEC[c] === f.sec).map((c) => [c, vis.filter((i) => inCat(i, c))]).filter((x) => x[1].length);
-    catRow = `<p class="muted">${esc(SEC[f.sec]?.[2] || "")}</p><h2>${L("Topics", "Subiecte")}</h2><div class="hscroll">${cats.map(([c, l]) => coll(link("cat", c), catName(c), l, CAT_ICON[c], l.length, used)).join("")}</div>`;
+    catRow = `<p class="muted">${esc(SEC[f.sec]?.[2] || "")}</p>${f.sec === "adhd" ? `<a class="toolban t-adhd" href="#/adhd"><span>🧰</span><b>${L("ADHD toolkit", "Trucuri ADHD")}<small>${L("Concrete tricks from these videos — tick what works for you", "Trucuri concrete din aceste videoclipuri — bifează ce te ajută")}</small></b><i>→</i></a>`
+      : f.sec === "couples" ? `<a class="toolban t-couple" href="#/couple"><span>💞</span><b>${L("Questions for us", "Întrebări pentru noi doi")}<small>${L("A card game for the two of you, made from these videos", "Un joc de cărți pentru voi doi, făcut din aceste videoclipuri")}</small></b><i>→</i></a>` : ""}<h2>${L("Topics", "Subiecte")}</h2><div class="hscroll">${cats.map(([c, l]) => coll(link("cat", c), catName(c), l, CAT_ICON[c], l.length, used)).join("")}</div>`;
   }
   const tagMap = {};
   list.forEach((i) => i.tags.forEach((t) => (tagMap[t] ||= []).push(i)));
@@ -822,7 +826,9 @@ function peoplePage(params) {
 function saved() {
   const favs = store.get("favs", []).map((id) => BY_ID[id]).filter(Boolean);
   const notes = Object.keys(store.get("notes", {})).map((id) => BY_ID[id]).filter((it) => it && !favs.includes(it));
+  const nm = store.get("moods", []).length, nk = cState().favs.length;
   return `<h1>${L("❤️ Saved", "❤️ Salvate")}</h1>
+    <div class="chips"><a class="chip soft" href="#/mood">📔 ${L("Mood journal", "Jurnal de stare")}${nm ? ` · ${nm}` : ""} →</a>${nk ? `<a class="chip soft" href="#/couple" data-qcat-fav>⭐ ${L("Kept questions", "Întrebări păstrate")} · ${nk} →</a>` : ""}</div>
     ${favs.length ? paged(favs, "favs") : `<div class="empty">${L("Nothing saved yet. Tap 🤍 on any video to keep it here.", "Nimic salvat încă. Atinge 🤍 pe orice videoclip ca să-l păstrezi aici.")}</div>`}
     ${notes.length ? `<h2>${L("📝 With notes", "📝 Cu notițe")}</h2>${paged(notes, "notes")}` : ""}`;
 }
@@ -839,6 +845,7 @@ function settings() {
   const nFb = Object.keys(store.get("feedback", {})).length;
   return `<h1>${L("More", "Mai mult")}</h1>
     <details class="box learn" id="learnBox"><summary><b>${L("🎓 Help & guided tour", "🎓 Ajutor și tur ghidat")}</b></summary>${learnBtns()}</details>
+    <div class="box" id="toolsBox"><h3 style="margin-top:0">🧰 ${L("Tools", "Instrumente")}</h3>${calmBtn()}${toolTiles()}</div>
     <div class="box"><h3 style="margin-top:0">🌍 ${L("Language", "Limba")}</h3>
       <div class="langpick"><button class="btn ${LANG === "en" ? "on" : "ghost"}" data-lang="en">🇬🇧 English</button><button class="btn ${LANG === "ro" ? "on" : "ghost"}" data-lang="ro">🇷🇴 Română</button></div>
       <p class="muted">${L("Summaries and tips are translated automatically. Transcripts and original captions stay in the video's language.",
@@ -865,8 +872,8 @@ function settings() {
       <label class="toggle"><input type="checkbox" id="helpOn" ${p.help !== false ? "checked" : ""}> ${L("Show the help bar at the bottom of every page", "Arată bara de ajutor la finalul fiecărei pagini")}</label>
       <p><a href="#/help">${L("See all help lines →", "Vezi toate liniile de ajutor →")}</a></p></div>
     <div class="box" id="backupBox"><h3 style="margin-top:0">💾 ${L("Backup", "Copie de siguranță")}</h3>
-      <p class="muted">${L(`Your saved videos (${store.get("favs", []).length}), notes (${Object.keys(store.get("notes", {})).length}) and settings live only in this browser. App updates never delete them. You only need a copy in cases like these:`,
-        `Videoclipurile salvate (${store.get("favs", []).length}), notițele (${Object.keys(store.get("notes", {})).length}) și setările stau doar în acest browser. Actualizările aplicației nu le șterg niciodată. Ai nevoie de o copie doar în cazuri ca acestea:`)}</p>
+      <p class="muted">${L(`Your saved videos (${store.get("favs", []).length}), notes (${Object.keys(store.get("notes", {})).length}), mood journal (${store.get("moods", []).length}), ADHD tips you ticked and settings live only in this browser. App updates never delete them. You only need a copy in cases like these:`,
+        `Videoclipurile salvate (${store.get("favs", []).length}), notițele (${Object.keys(store.get("notes", {})).length}), jurnalul de stare (${store.get("moods", []).length}), trucurile ADHD bifate și setările stau doar în acest browser. Actualizările aplicației nu le șterg niciodată. Ai nevoie de o copie doar în cazuri ca acestea:`)}</p>
       <ul class="bkcases">
         <li>📱 <b>${L("New phone", "Telefon nou")}</b> ${L("or switching to another browser", "sau trecerea pe alt browser")}</li>
         <li>🧹 <b>${L("Clearing browser data", "Ștergerea datelor din browser")}</b> ${L("(history, cookies, “free up space” apps)", "(istoric, cookie-uri, aplicații de „eliberat spațiu”)")}</li>
@@ -888,6 +895,332 @@ function settings() {
       `<tr><td>${CAT_ICON[c] || ""} <a href="#/browse?cat=${c}">${esc(catName(c))}</a><div class="muted">${esc(catDesc(c))}</div></td><td>${counts[c] || 0}</td></tr>`).join("")}</table>`).join("")}
       <p><a href="#/collections">${L("All collections (tags) →", "Toate colecțiile (etichete) →")}</a></p></div>`;
 }
+
+/* ---------- shared helpers for the tools below ---------- */
+const hkey = (s) => { let h = 5381; for (const c of String(s)) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const seeded = (seed) => { let h = (Math.abs(seed | 0) % 233280) || 1; return () => (h = (h * 9301 + 49297) % 233280) / 233280; };
+const shuffled = (list, seed) => { const a = list.slice(), r = seeded(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const fmtTime = (d) => new Date(d).toLocaleTimeString(LANG === "ro" ? "ro-RO" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+const matchTxt = (it) => [it._title, it._tags, it._sum, it._pts, it._rest].join(" ");
+// Videos whose title/tags/points match the keywords (or categories/sections); best first. With a seed: a varied pick among the best.
+function pickVideos(kw, cats = [], secs = [], n = 6, seed = 0) {
+  const scored = visible().filter((i) => !i.sensitive && i.type !== "humor-relatable").map((i) => {
+    const t = matchTxt(i);
+    let s = kw.reduce((a, k) => a + (k.test(t) ? 2 : 0), 0);
+    if (cats.some((c) => inCat(i, c))) s += 3;
+    if (secs.some((x) => inSec(i, x))) s += 1;
+    return [i, s ? s + i.useful * 0.8 : 0];
+  }).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (a[0].id > b[0].id ? 1 : -1)).map((x) => x[0]);
+  return seed ? shuffled(scored.slice(0, n * 4), seed).slice(0, n) : scored.slice(0, n);
+}
+const sugRow = (it) => `<a class="srow" href="#/item/${enc(it.id)}"><img loading="lazy" src="${esc(thumb(it))}" alt=""><span><b>${esc(it.title)}</b><small>${secIcon(it.section)} ${esc(catName(it.category))} · <span class="stars">${"★".repeat(it.useful)}</span></small></span></a>`;
+// Small JSON files made by pipeline/extras.py, loaded the first time their page opens.
+const lazyJSON = (u, set) => { AFTER.push(async () => { const j = await getJSON(u, []); set(Array.isArray(j) ? j : []); route(true); }); return `<div class="empty">⏳ ${L("Loading…", "Se încarcă…")}</div>`; };
+
+/* ---------- calm now: breathing, 5-4-3-2-1 grounding, calming videos ---------- */
+const CALM_KW = [/panic|panica/, /anxi/, /breath|respir/, /grounding|ancorare/, /nervous system|sistem(ul)? nervos|vagus|nervul vag/, /\bcalm|linist/, /regulat|regla/, /overwhelm|coplesi/, /somatic/];
+const BREATH = {
+  box: { n: L("Box 4-4-4-4", "Pătrat 4-4-4-4"), d: L("Steadies you when you feel tense or scattered.", "Te liniștește când te simți tensionat(ă) sau împrăștiat(ă)."), ph: [["in", 4], ["hold", 4], ["out", 4], ["rest", 4]] },
+  "478": { n: "4-7-8", d: L("A long, slow exhale — good when panic rises or before sleep.", "O expirație lungă și lentă — bună când urcă panica sau înainte de somn."), ph: [["in", 4], ["hold", 7], ["out", 8]] },
+};
+const PHASE = { in: L("Breathe in", "Inspiră"), hold: L("Hold", "Ține"), out: L("Breathe out", "Expiră"), rest: L("Hold", "Ține") };
+let BR = null, CALM_TAB = "breathe";
+const breathKind = () => (BREATH[store.get("breath", "box")] ? store.get("breath", "box") : "box");
+function breathHtml() {
+  const k = breathKind();
+  return `<div class="breath" id="breath">
+    <div class="chips bpick">${Object.entries(BREATH).map(([id, b]) => `<button class="chip ${id === k ? "on" : ""}" data-bkind="${id}">${esc(b.n)}</button>`).join("")}</div>
+    <p class="muted small bdesc">${esc(BREATH[k].d)}</p>
+    <div class="bstage"><div class="bcircle" id="bCircle"></div><div class="btxt" aria-live="polite"><b id="bPhase">${L("Ready when you are", "Când ești gata")}</b><span id="bCount"></span></div></div>
+    <div class="bstats"><span id="bCycles">${L("Cycles", "Cicluri")}: 0</span><span id="bTime">0:00</span></div>
+    <div class="bctl"><button class="btn" id="bStart">▶ ${L("Start", "Începe")}</button>
+      ${"vibrate" in navigator ? `<label class="toggle small"><input type="checkbox" id="bVib" ${store.get("breathVib", false) ? "checked" : ""}> ${L("Soft vibration", "Vibrație ușoară")}</label>` : ""}</div></div>`;
+}
+function breathStop() {
+  if (BR) clearInterval(BR.timer);
+  BR = null;
+  const b = $("#bStart"), c = $("#bCircle");
+  if (b) b.innerHTML = "▶ " + L("Start again", "Începe din nou");
+  if (c) { c.style.transitionDuration = "1.2s"; c.className = "bcircle"; }
+  if ($("#bPhase")) $("#bPhase").textContent = L("Well done 🌿", "Bravo 🌿");
+  if ($("#bCount")) $("#bCount").textContent = "";
+}
+function breathStart() {
+  if (BR) clearInterval(BR.timer);
+  const ph = BREATH[breathKind()].ph, total = ph.reduce((a, p) => a + p[1], 0);
+  BR = { t0: Date.now(), last: -1 };
+  $("#bStart").innerHTML = "■ " + L("Stop", "Oprește");
+  const tick = () => {
+    const c = $("#bCircle");
+    if (!c || !BR) { if (BR) clearInterval(BR.timer); BR = null; return; }
+    const el = (Date.now() - BR.t0) / 1000, cyc = Math.floor(el / total);
+    let t = el % total, i = 0;
+    while (i < ph.length - 1 && t >= ph[i][1]) { t -= ph[i][1]; i++; }
+    const idx = cyc * ph.length + i, [name, sec] = ph[i];
+    if (idx !== BR.last) {
+      BR.last = idx;
+      c.style.transitionDuration = sec + "s";
+      c.className = "bcircle run " + name;
+      $("#bPhase").textContent = PHASE[name];
+      if (idx && store.get("breathVib", false) && navigator.vibrate) navigator.vibrate(name === "in" ? 35 : name === "out" ? [15, 70, 15] : 12);
+    }
+    $("#bCount").textContent = Math.max(1, Math.ceil(sec - t));
+    $("#bCycles").textContent = `${L("Cycles", "Cicluri")}: ${cyc}`;
+    const s = Math.floor(el);
+    $("#bTime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  tick();
+  BR.timer = setInterval(tick, 200);
+}
+const GROUND = [
+  [5, "👀", L("5 things you can see", "5 lucruri pe care le vezi"), L("Look around slowly. A colour, a shape, a light, something small you hadn't noticed.", "Privește încet în jur. O culoare, o formă, o lumină, ceva mărunt pe care nu l-ai observat.")],
+  [4, "✋", L("4 things you can touch", "4 lucruri pe care le poți atinge"), L("Your feet on the floor, your clothes, something smooth, something rough.", "Tălpile pe podea, hainele, ceva neted, ceva aspru.")],
+  [3, "👂", L("3 things you can hear", "3 sunete pe care le auzi"), L("Near and far: your breath, a car outside, the hum of a fridge.", "Aproape și departe: respirația ta, o mașină afară, zumzetul frigiderului.")],
+  [2, "👃", L("2 things you can smell", "2 mirosuri pe care le simți"), L("Coffee, soap, fresh air — or remember a smell you love.", "Cafea, săpun, aer curat — sau amintește-ți un miros care îți place.")],
+  [1, "👅", L("1 thing you can taste", "1 gust pe care îl simți"), L("Notice the taste in your mouth, or take a slow sip of water.", "Observă gustul din gură sau ia o gură de apă, încet.")],
+];
+let GR = { i: 0, ticks: [] };
+function groundHtml() {
+  if (GR.i >= GROUND.length) return `<div class="gcard gdone"><div class="gbig">🌿</div><h2>${L("You did it.", "Ai reușit.")}</h2>
+    <p>${L("You're here, in this moment. Notice your breath for a few seconds — is it a little slower now? Be gentle with yourself for the rest of the day.",
+      "Ești aici, în acest moment. Observă-ți respirația câteva secunde — e puțin mai lentă acum? Fii blând(ă) cu tine tot restul zilei.")}</p>
+    <div class="gctl"><button class="btn ghost" data-ground="restart">↺ ${L("Again", "Încă o dată")}</button><button class="btn" data-calmtab="breathe">🫁 ${L("Now breathe", "Acum respiră")}</button></div></div>`;
+  const [n, e, what, hint] = GROUND[GR.i], done = GR.ticks[GR.i] || 0;
+  return `<div class="gprog" aria-hidden="true">${GROUND.map((_, k) => `<i class="${k < GR.i ? "done" : k === GR.i ? "on" : ""}"></i>`).join("")}</div>
+    <div class="gcard s${n}"><div class="gbig">${e}</div><h2>${esc(what)}</h2><p class="muted">${esc(hint)}</p>
+      <div class="grdots">${Array.from({ length: n }, (_, k) => `<button class="gdot ${k < done ? "on" : ""}" data-gdot="${k}" aria-label="${k + 1}" aria-pressed="${k < done}">${k < done ? "✓" : k + 1}</button>`).join("")}</div>
+      <small class="muted">${done >= n ? L("Lovely. Ready for the next one?", "Foarte bine. Treci la următorul?") : L("Tap a circle for each one you find.", "Atinge câte un cerc pentru fiecare lucru găsit.")}</small></div>
+    <div class="gctl"><button class="btn ghost" data-ground="back" ${GR.i ? "" : "disabled"}>← ${L("Back", "Înapoi")}</button>
+      <button class="btn ${done >= n ? "" : "ghost"}" data-ground="next">${GR.i === GROUND.length - 1 ? L("Finish", "Gata") : L("Next", "Înainte")} →</button></div>`;
+}
+function calmPage() {
+  const vids = pickVideos(CALM_KW, ["nervous-system-somatic", "anxiety-overthinking"], [], 6);
+  const H = helpSet(), lines = H.lines.filter((l) => l[1] !== H.sos && /🕊️|💬/.test(l[0])).sort((a) => (a[0] === "🕊️" ? -1 : 1)).slice(0, 2);
+  const tab = (k, l) => `<button type="button" class="seg-b ${CALM_TAB === k ? "on" : ""}" data-calmtab="${k}">${l}</button>`;
+  return `<h1>${L("🫧 Calm now", "🫧 Liniște acum")}</h1>
+    <p class="muted calmsub">${L("You're safe here. Let's slow down together, one breath at a time.", "Ești în siguranță aici. Hai să încetinim împreună, câte o respirație.")}</p>
+    <div class="seg two calmseg">${tab("breathe", "🫁 " + L("Breathe", "Respiră"))}${tab("ground", "🖐️ 5-4-3-2-1")}</div>
+    <div id="calmBody" class="calmbody">${CALM_TAB === "ground" ? groundHtml() : breathHtml()}</div>
+    ${vids.length ? `<h2>${L("▶ Videos that may help", "▶ Videoclipuri care te pot ajuta")}</h2><div class="hscroll">${vids.map(mini).join("")}</div>` : ""}
+    <div class="box calmhelp"><b>💚 ${L("If it feels like too much, you don't have to carry it alone.", "Dacă e prea mult, nu trebuie să duci totul singur(ă).")}</b>
+      <div class="chips">${lines.map(([e, n, d]) => `<a class="chip" href="tel:${n.replace(/[\s-]/g, "")}">${e} <b>${n}</b> · ${esc(d.split(" — ")[0])}</a>`).join("")}
+      <a class="chip sos" href="tel:${H.sos}">🚨 <b>${H.sos}</b> · ${L("Emergency", "Urgențe")}</a></div>
+      <a class="small" href="#/help">${L("All help lines →", "Toate liniile de ajutor →")}</a></div>`;
+}
+
+/* ---------- mood journal (store "moods": [{d: ISO date, m: 1-5, tags, note}], only on this device) ---------- */
+const MOODS = [[1, "😣", L("Awful", "Foarte rău")], [2, "😔", L("Low", "Rău")], [3, "😐", L("Okay", "Așa și așa")], [4, "🙂", L("Good", "Bine")], [5, "😄", L("Great", "Foarte bine")]];
+const MOOD_COL = ["#f1ebe4", "#e8998a", "#f3c3a8", "#ebe1cf", "#cbb8e6", "#9a7cc9"];
+// tag: [emoji, label, keywords, categories, sections] used to suggest videos
+const MTAGS = {
+  anxious: ["😰", L("Anxious", "Neliniștit(ă)"), [/anxi|panic|panica|overthink|worry|ingrijor/], ["anxiety-overthinking", "nervous-system-somatic"], []],
+  stressed: ["😮‍💨", L("Stressed", "Stresat(ă)"), [/stres|burnout|regulat|regla/], ["nervous-system-somatic", "work-burnout"], []],
+  tired: ["🥱", L("Tired", "Obosit(ă)"), [/burnout|\brest\b|odihn|tired|obosi|exhaust|sleep|somn/], ["work-burnout", "habits-self-care"], []],
+  sad: ["😢", L("Sad", "Trist(ă)"), [/\bsad|trist|depress|low mood|grief|doliu|self.?compassion|compasiune/], ["depression-low-mood", "grief-loss"], []],
+  overwhelmed: ["🌊", L("Overwhelmed", "Copleșit(ă)"), [/overwhelm|coplesi|capacity|too much/], ["emotions-regulation", "nervous-system-somatic", "adhd-emotions"], []],
+  angry: ["😠", L("Angry", "Furios / furioasă"), [/anger|angry|furie|furios|rage|irritab/], ["emotions-regulation"], []],
+  lonely: ["🫂", L("Lonely", "Singur(ă)"), [/lonel|singurat|connection|conexiune|friend|prieten/], ["friendships-social", "emotional-connection"], ["couples"]],
+  conflict: ["⚡", L("After a fight", "După o ceartă"), [/fight|cearta|conflict|repair|repar|argument|apolog/], ["conflict-repair", "communication"], ["couples"]],
+  unfocused: ["🌫️", L("Unfocused", "Împrăștiat(ă)"), [/focus|concentr|procrastin|amana|dopamin/], ["adhd-executive-function", "adhd-tools-hacks"], ["adhd"]],
+  calm: ["😌", L("Calm", "Liniștit(ă)"), [/mindful|gratitud|recunost|growth/], ["mindset-growth", "habits-self-care"], []],
+  happy: ["🥰", L("Happy", "Fericit(ă)"), [/\bjoy|bucuri|gratitud|date idea|\bfun\b/], ["date-ideas-fun", "emotional-connection"], []],
+};
+let MD = { m: 0, tags: [] };
+const moodOf = (m) => MOODS[Math.min(5, Math.max(1, m)) - 1];
+function moodVideos(x) {
+  const keys = x.tags.length ? x.tags.filter((t) => MTAGS[t]) : x.m <= 2 ? ["sad", "overwhelmed"] : x.m === 3 ? ["stressed"] : ["happy"];
+  const g = (i) => keys.flatMap((k) => MTAGS[k][i]);
+  return pickVideos(g(2), g(3), g(4), 3, Date.parse(x.d) % 99991 + 1);
+}
+function moodPicker() {
+  const ms = store.get("moods", []), today = ms.filter((x) => dayKey(x.d) === dayKey(Date.now())), last = today[today.length - 1];
+  return `<div class="moodcard" id="moodCard"><div class="mh"><b>${L("How are you today?", "Cum te simți azi?")}</b>
+      <a href="#/mood">📔 ${L("Journal", "Jurnal")}${ms.length ? ` · ${ms.length}` : ""} →</a></div>
+    ${last ? `<div class="mtoday">✓ ${L("Today", "Azi")} ${fmtTime(last.d)}: ${moodOf(last.m)[1]} ${esc(moodOf(last.m)[2])}${last.tags.length ? " · " + last.tags.map((t) => esc(MTAGS[t]?.[1] || t)).join(", ") : ""}</div>` : ""}
+    <div class="memo" role="group" aria-label="${L("Mood", "Stare")}">${MOODS.map(([m, e, l]) => `<button type="button" class="mbtn ${MD.m === m ? "on" : ""}" data-mood="${m}" aria-pressed="${MD.m === m}"><span>${e}</span><small>${esc(l)}</small></button>`).join("")}</div>
+    <div class="mextra" ${MD.m ? "" : "hidden"}>
+      <small class="muted">${L("Anything else? (optional)", "Mai e ceva? (opțional)")}</small>
+      <div class="chips mtags">${Object.entries(MTAGS).map(([k, [e, l]]) => `<button type="button" class="chip ${MD.tags.includes(k) ? "on" : ""}" data-mtag="${k}">${e} ${esc(l)}</button>`).join("")}</div>
+      <div class="mrowin"><input id="mNote" maxlength="200" placeholder="${L("A short note (optional)", "O notiță scurtă (opțional)")}"><button type="button" class="btn" id="mSave">${L("Save", "Salvează")}</button></div>
+      <small class="muted">🔒 ${L("Stays only on this device.", "Rămâne doar pe acest dispozitiv.")}</small></div>
+    <div id="moodSug"></div></div>`;
+}
+function moodSave() {
+  if (!MD.m) return;
+  const x = { d: new Date().toISOString(), m: MD.m, tags: MD.tags.slice(), note: ($("#mNote")?.value || "").trim().slice(0, 200) };
+  store.set("moods", [...store.get("moods", []), x]);
+  MD = { m: 0, tags: [] };
+  if (location.hash.startsWith("#/mood")) route(true); else $("#moodCard").outerHTML = moodPicker();
+  const v = moodVideos(x), s = $("#moodSug");
+  if (s) s.innerHTML = `<div class="msug"><b>✓ ${L("Saved.", "Salvat.")}</b> ${v.length ? L("Maybe one of these helps right now:", "Poate te ajută unul dintre acestea acum:") : ""}
+    ${v.length ? `<div class="sugl">${v.map(sugRow).join("")}</div>` : ""}${x.m <= 2 ? `<a class="chip soft" href="#/calm">🫧 ${L("I need calm now", "Am nevoie acum")} →</a>` : ""}</div>`;
+}
+function moodPage() {
+  const ms = store.get("moods", []), by = {};
+  ms.forEach((x) => (by[dayKey(x.d)] ||= []).push(x));
+  const now = new Date(), days = [];
+  for (let k = 29; k >= 0; k--) { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(now.getDate() - k); days.push(d); }
+  const wd = LANG === "ro" ? ["L", "Ma", "Mi", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
+  const cells = days.map((d) => {
+    const l = by[dayKey(d)] || [], avg = l.length ? Math.round(l.reduce((a, x) => a + x.m, 0) / l.length) : 0;
+    const tip = d.toLocaleDateString(LANG === "ro" ? "ro-RO" : "en-GB", { weekday: "short", day: "numeric", month: "short" }) + (avg ? ` · ${moodOf(avg)[2]}` : "");
+    return `<div class="mday ${avg ? "has" : ""} ${dayKey(d) === dayKey(now) ? "today" : ""}" style="--c:${MOOD_COL[avg]}" title="${esc(tip)}"><span>${d.getDate()}</span>${avg ? `<i>${moodOf(avg)[1]}</i>` : ""}</div>`;
+  });
+  const lead = Array.from({ length: (days[0].getDay() + 6) % 7 }, () => `<div class="mday blank"></div>`);
+  const recent = ms.filter((x) => Date.now() - Date.parse(x.d) < 30 * 864e5), tc = {};
+  recent.forEach((x) => x.tags.forEach((t) => (tc[t] = (tc[t] || 0) + 1)));
+  const topT = Object.entries(tc).filter(([t]) => MTAGS[t]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const row = (x) => { const [, e, l] = moodOf(x.m);
+    return `<div class="mrow"><span class="me" style="--c:${MOOD_COL[x.m]}">${e}</span><div class="mb"><b>${esc(l)}</b> <small class="muted">${fmtDay(dayKey(x.d))} · ${fmtTime(x.d)}</small>
+      ${x.tags.length ? `<div class="mtl">${x.tags.map((t) => `<span class="chip">${MTAGS[t]?.[0] || ""} ${esc(MTAGS[t]?.[1] || t)}</span>`).join("")}</div>` : ""}
+      ${x.note ? `<p>${esc(x.note)}</p>` : ""}</div><button type="button" class="mdel" data-mdel="${esc(x.d)}" aria-label="${L("Delete", "Șterge")}" title="${L("Delete", "Șterge")}">🗑️</button></div>`; };
+  return `<h1>${L("📔 Mood journal", "📔 Jurnal de stare")}</h1>
+    <p class="muted small">${L("A quick check-in, whenever you like. It stays only on this device (and in your backup).", "Un mic check-in, oricând vrei. Rămâne doar pe acest dispozitiv (și în copia ta de siguranță).")}</p>
+    ${moodPicker()}
+    <h2>${L("Last 30 days", "Ultimele 30 de zile")}</h2>
+    <div class="mcal">${wd.map((w) => `<b>${w}</b>`).join("")}${lead.join("")}${cells.join("")}</div>
+    <div class="mlegend">${MOODS.map(([m, e, l]) => `<span><i style="--c:${MOOD_COL[m]}"></i>${e} ${esc(l)}</span>`).join("")}</div>
+    ${topT.length ? `<h3>${L("Most often lately", "Cel mai des în ultima vreme")}</h3><div class="chips">${topT.map(([t, n]) => `<span class="chip">${MTAGS[t][0]} ${esc(MTAGS[t][1])} · ${n}</span>`).join("")}</div>` : ""}
+    <h2>${L("All check-ins", "Toate înregistrările")} <small class="muted">${ms.length}</small></h2>
+    ${ms.length ? paged(ms.slice().reverse(), "moods", row, "mlist") : `<div class="empty">${L("No check-ins yet. Pick a face above to start.", "Nicio înregistrare încă. Alege o față de mai sus ca să începi.")}</div>`}`;
+}
+
+/* ---------- couple card game (data/couple_q.json; store "couple": {cat, i, seed, favs}) ---------- */
+let CQ = null, AT = null, SWIPED = 0;
+const CQ_CATS = { connection: ["🫶", L("Connection", "Conectare")], fun: ["🎈", L("Fun", "Distracție")], deep: ["🌊", L("Deep", "În profunzime")],
+  repair: ["🩹", L("Repair after a fight", "Împăcare după ceartă")], future: ["🌅", L("Future", "Viitor")], intimacy: ["💗", L("Intimacy", "Intimitate")] };
+const cState = () => ({ cat: "", i: 0, seed: 1, favs: [], ...store.get("couple", {}) });
+const cqList = (st) => shuffled(CQ.filter((q) => (st.cat === "fav" ? st.favs.includes(hkey(q.en)) : !st.cat || q.cat === st.cat)), st.seed);
+function qCard(dir = 0) {
+  const st = cState(), l = cqList(st);
+  if (!l.length) return `<div class="empty">${L("No questions here yet.", "Nicio întrebare aici încă.")}</div>`;
+  const i = ((st.i % l.length) + l.length) % l.length, q = l[i], [e, n] = CQ_CATS[q.cat] || ["💬", q.cat];
+  const src = q.src.map((id) => BY_ID[id]).find(Boolean), fav = st.favs.includes(hkey(q.en));
+  return `<div class="qcard c-${esc(q.cat)} ${dir > 0 ? "nx" : dir < 0 ? "pv" : ""}" id="qcard" role="button" tabindex="0" aria-label="${L("Next question", "Următoarea întrebare")}">
+      <div class="qtop"><span>${e} ${esc(n)}</span><span>${i + 1} / ${l.length}</span></div>
+      <p class="qtext">${esc(LANG === "ro" ? q.ro : q.en)}</p>
+      <div class="qhint">${L("tap or swipe for the next one", "atinge sau glisează pentru următoarea")}</div></div>
+    <div class="qctl"><button type="button" class="btn ghost" data-qnav="-1">← ${L("Back", "Înapoi")}</button><button type="button" class="btn" data-qnav="1">${L("Next", "Următoarea")} →</button></div>
+    <div class="qctl2"><button type="button" class="chip" data-qshuf>🔀 ${L("Shuffle", "Amestecă")}</button><button type="button" class="chip ${fav ? "on" : ""}" data-qfav aria-pressed="${fav}">${fav ? "⭐" : "☆"} ${L("Keep this one", "Păstrează")}</button></div>
+    ${src ? `<a class="qsrc" href="#/item/${enc(src.id)}"><img loading="lazy" src="${esc(thumb(src))}" alt=""><span><small>${L("Inspired by this video →", "Inspirată din acest videoclip →")}</small><b>${esc(src.title)}</b></span></a>` : ""}`;
+}
+function couplePage() {
+  if (!CQ) return lazyJSON("data/couple_q.json", (j) => (CQ = j));
+  if (!CQ.length) return `<h1>${L("💞 Questions for us", "💞 Întrebări pentru noi doi")}</h1><div class="empty">${L("No questions yet.", "Nicio întrebare încă.")}</div>`;
+  const st = cState();
+  const chips = [["", "🃏 " + L("All", "Toate")], ...Object.entries(CQ_CATS).filter(([k]) => CQ.some((q) => q.cat === k)).map(([k, [e, n]]) => [k, `${e} ${n}`]),
+    ...(st.favs.length || st.cat === "fav" ? [["fav", `⭐ ${L("Kept", "Păstrate")} · ${st.favs.length}`]] : [])];
+  return `<h1>${L("💞 Questions for us", "💞 Întrebări pentru noi doi")}</h1>
+    <p class="muted small">${L("Take turns: one reads, the other answers. Listen to understand, not to fix. Skip any card you like.",
+      "Pe rând: unul citește, celălalt răspunde. Ascultă ca să înțelegi, nu ca să repari. Poți sări peste orice carte.")}</p>
+    <div class="chips qchips">${chips.map(([k, l]) => `<button type="button" class="chip ${st.cat === k ? "on" : ""}" data-qcat="${k}">${esc(l)}</button>`).join("")}</div>
+    <div id="qwrap">${qCard()}</div>`;
+}
+function qGo(d) {
+  const st = cState();
+  store.set("couple", { ...st, i: st.i + d });
+  $("#qwrap").innerHTML = qCard(d);
+}
+
+/* ---------- ADHD toolkit (data/adhd_tips.json; store "adhdTips": {tipKey: "try" | "works"}) ---------- */
+const AT_GROUPS = { routines: ["🌅", L("Morning & evening", "Dimineața și seara")], focus: ["🎯", L("Focus", "Concentrare")], time: ["⏰", L("Time blindness", "Noțiunea timpului")],
+  starting: ["🚀", L("Getting started", "Cum să începi")], emotions: ["💥", L("Emotions", "Emoții")], home: ["🏠", L("Home & organising", "Casă și organizare")], relationships: ["💬", L("Relationships", "Relații")] };
+function tipRow(t) {
+  const k = hkey(t.en), s = store.get("adhdTips", {})[k] || "", src = t.src.map((id) => BY_ID[id]).find(Boolean);
+  return `<div class="tip ${s}" data-tip="${k}"><p>${esc(LANG === "ro" ? t.ro : t.en)}</p><div class="tbtns">
+    <button type="button" class="tbtn try ${s === "try" ? "on" : ""}" data-tipset="try" aria-pressed="${s === "try"}">🧪 ${L("Trying this", "Încerc")}</button>
+    <button type="button" class="tbtn works ${s === "works" ? "on" : ""}" data-tipset="works" aria-pressed="${s === "works"}">✅ ${L("Works for me", "Mă ajută")}</button>
+    ${src ? `<a class="tsrc" href="#/item/${enc(src.id)}" title="${esc(src.title)}">▶ ${L("Video", "Video")}</a>` : ""}</div></div>`;
+}
+function adhdPage(params) {
+  if (!AT) return lazyJSON("data/adhd_tips.json", (j) => (AT = j));
+  const g = params.get("g") || "", st = store.get("adhdTips", {}), sOf = (t) => st[hkey(t.en)];
+  const cnt = (v) => AT.filter((t) => sOf(t) === v).length;
+  const list = AT.filter((t) => !g || (g === "try" || g === "works" ? sOf(t) === g : t.group === g));
+  const groups = Object.keys(AT_GROUPS).filter((k) => list.some((t) => t.group === k));
+  const chip = (k, l) => `<a class="chip ${g === k ? "on" : ""}" href="#/adhd${k ? "?g=" + k : ""}">${l}</a>`;
+  return `<h1>${L("🧰 ADHD toolkit", "🧰 Trucuri ADHD")}</h1>
+    <p class="muted small">${L(`${AT.length} small, concrete tricks from the ADHD videos. Mark what you're trying and what works for you — it stays on this device.`,
+      `${AT.length} trucuri mici și concrete din videoclipurile despre ADHD. Bifează ce încerci și ce te ajută — rămâne doar pe acest dispozitiv.`)}</p>
+    <div class="tstats"><a class="${g === "try" ? "on" : ""}" href="#/adhd${g === "try" ? "" : "?g=try"}">🧪 <b id="nTry">${cnt("try")}</b> ${L("trying", "în probă")}</a>
+      <a class="${g === "works" ? "on" : ""}" href="#/adhd${g === "works" ? "" : "?g=works"}">✅ <b id="nWorks">${cnt("works")}</b> ${L("work for me", "mă ajută")}</a></div>
+    <div class="chips qchips">${chip("", L("All", "Toate"))}${Object.entries(AT_GROUPS).filter(([k]) => AT.some((t) => t.group === k)).map(([k, [e, n]]) => chip(k, `${e} ${esc(n)}`)).join("")}</div>
+    ${groups.map((k) => { const l = list.filter((t) => t.group === k);
+      return `<h2>${AT_GROUPS[k][0]} ${esc(AT_GROUPS[k][1])} <small class="muted">${l.length}</small></h2><div class="tiplist">${l.map(tipRow).join("")}</div>`; }).join("")
+      || `<div class="empty">${g === "try" || g === "works" ? L("Nothing marked yet — tap 🧪 or ✅ on a tip.", "Nimic bifat încă — atinge 🧪 sau ✅ la un truc.") : L("No tips yet.", "Niciun truc încă.")}</div>`}
+    <p><a class="chip soft" href="#/browse?sec=adhd">⚡ ${L("All ADHD videos →", "Toate videoclipurile despre ADHD →")}</a></p>`;
+}
+const toolTiles = () => `<div class="tools3">
+  <a class="tool t-couple" href="#/couple"><span>💞</span><b>${L("Questions for us", "Întrebări pentru noi doi")}</b></a>
+  <a class="tool t-adhd" href="#/adhd"><span>🧰</span><b>${L("ADHD toolkit", "Trucuri ADHD")}</b></a>
+  <a class="tool t-mood" href="#/mood"><span>📔</span><b>${L("Mood journal", "Jurnal de stare")}</b></a></div>`;
+const calmBtn = () => `<a class="calmbtn" id="calmBtn" href="#/calm"><span class="cb-ico" aria-hidden="true">🫧</span><span class="cb-t"><b>${L("I need calm now", "Am nevoie acum")}</b>
+  <small>${L("Breathe · 5-4-3-2-1 grounding · 2 min", "Respiră · ancorare 5-4-3-2-1 · 2 min")}</small></span><span class="cb-go" aria-hidden="true">→</span></a>`;
+
+document.addEventListener("click", (e) => {
+  if (TOUR) return;
+  const t = e.target, q = (s) => t.closest(s);
+  if (q("[data-qcat-fav]")) { store.set("couple", { ...cState(), cat: "fav", i: 0 }); return; }
+  if (q("#bStart")) { BR ? breathStop() : breathStart(); return; }
+  const bk = q("[data-bkind]");
+  if (bk) { store.set("breath", bk.dataset.bkind); breathStop(); $("#calmBody").innerHTML = breathHtml(); return; }
+  const ct = q("[data-calmtab]");
+  if (ct) { CALM_TAB = ct.dataset.calmtab; breathStop(); if (CALM_TAB === "ground" && GR.i >= GROUND.length) GR = { i: 0, ticks: [] };
+    document.querySelectorAll(".calmseg .seg-b").forEach((b) => b.classList.toggle("on", b.dataset.calmtab === CALM_TAB));
+    $("#calmBody").innerHTML = CALM_TAB === "ground" ? groundHtml() : breathHtml(); return; }
+  const gd = q("[data-gdot]");
+  if (gd) { const k = +gd.dataset.gdot, done = GR.ticks[GR.i] || 0; GR.ticks[GR.i] = k < done ? k : k + 1; $("#calmBody").innerHTML = groundHtml(); return; }
+  const gn = q("[data-ground]");
+  if (gn) { const a = gn.dataset.ground; a === "restart" ? (GR = { i: 0, ticks: [] }) : (GR.i = Math.max(0, GR.i + (a === "next" ? 1 : -1)));
+    $("#calmBody").innerHTML = groundHtml(); $("#calmBody").scrollIntoView({ block: "nearest" }); return; }
+  const mb = q("[data-mood]");
+  if (mb) { MD.m = +mb.dataset.mood; document.querySelectorAll("[data-mood]").forEach((b) => { const on = b === mb; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    $(".mextra").hidden = false; $("#moodSug").innerHTML = ""; return; }
+  const mt = q("[data-mtag]");
+  if (mt) { const k = mt.dataset.mtag, i = MD.tags.indexOf(k); i >= 0 ? MD.tags.splice(i, 1) : MD.tags.push(k); mt.classList.toggle("on", i < 0); return; }
+  if (q("#mSave")) { moodSave(); return; }
+  const md = q("[data-mdel]");
+  if (md) { if (confirm(L("Delete this check-in?", "Ștergi această înregistrare?"))) { store.set("moods", store.get("moods", []).filter((x) => x.d !== md.dataset.mdel)); route(true); } return; }
+  const qc = q("[data-qcat]");
+  if (qc) { store.set("couple", { ...cState(), cat: qc.dataset.qcat, i: 0 }); route(true); return; }
+  if (q("[data-qshuf]")) { store.set("couple", { ...cState(), seed: Math.floor(Math.random() * 1e6) + 1, i: 0 }); $("#qwrap").innerHTML = qCard(1); return; }
+  if (q("[data-qfav]")) {
+    const st = cState(), l = cqList(st), k = hkey(l[((st.i % l.length) + l.length) % l.length].en), i = st.favs.indexOf(k);
+    i >= 0 ? st.favs.splice(i, 1) : st.favs.unshift(k);
+    store.set("couple", st);
+    st.cat === "fav" ? route(true) : ($("#qwrap").innerHTML = qCard());
+    return;
+  }
+  const qn = q("[data-qnav]");
+  if (qn) { qGo(+qn.dataset.qnav); return; }
+  if (q("#qcard")) { if (Date.now() - SWIPED > 400) qGo(1); return; }
+  const ts = q("[data-tipset]");
+  if (ts) {
+    const row = ts.closest("[data-tip]"), k = row.dataset.tip, v = ts.dataset.tipset, all = store.get("adhdTips", {});
+    all[k] === v ? delete all[k] : (all[k] = v);
+    store.set("adhdTips", all);
+    row.className = "tip " + (all[k] || "");
+    row.querySelectorAll("[data-tipset]").forEach((b) => { const on = all[k] === b.dataset.tipset; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    const vals = Object.values(all);
+    if ($("#nTry")) $("#nTry").textContent = vals.filter((x) => x === "try").length;
+    if ($("#nWorks")) $("#nWorks").textContent = vals.filter((x) => x === "works").length;
+  }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "bVib") { store.set("breathVib", e.target.checked); if (e.target.checked) navigator.vibrate?.(30); } });
+let SW_X = null;
+document.addEventListener("touchstart", (e) => { SW_X = e.target.closest?.("#qcard") ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!SW_X || TOUR) return;
+  const dx = e.changedTouches[0].clientX - SW_X[0], dy = e.changedTouches[0].clientY - SW_X[1];
+  SW_X = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { SWIPED = Date.now(); qGo(dx < 0 ? 1 : -1); }
+}, { passive: true });
+addEventListener("keydown", (e) => {
+  if (TOUR || $(".modal") || !$("#qcard") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  if (e.key === "ArrowRight" || ((e.key === "Enter" || e.key === " ") && document.activeElement?.id === "qcard")) { e.preventDefault(); qGo(1); }
+  else if (e.key === "ArrowLeft") qGo(-1);
+});
 
 /* ---------- guided tour, welcome & modals ---------- */
 const learnBtns = () => `<div class="learnrow"><button class="btn" data-tour="quick">${L("🧭 Quick tour", "🧭 Tur rapid")}</button><button class="btn ghost" data-tour="full">${L("🗺️ Full tour", "🗺️ Tur complet")}</button></div>`;
@@ -922,6 +1255,12 @@ const TOUR_STEPS = [
   { q: 1, r: "#/", s: ".secgrid", t: L("🧭 Three sections", "🧭 Trei secțiuni"),
     x: L("Everything is split into <b>Therapy & mental health</b>, <b>ADHD</b> and <b>Couples & relationships</b>. Tap a section to see its topics.",
       "Totul e împărțit în <b>Terapie și sănătate mintală</b>, <b>ADHD</b> și <b>Cupluri și relații</b>. Atinge o secțiune ca să-i vezi subiectele.") },
+  { q: 1, r: "#/", s: "#calmBtn", t: L("🫧 I need calm now", "🫧 Am nevoie acum"),
+    x: L("Feeling anxious or overwhelmed? One tap opens a breathing exercise (box or 4-7-8), the 5-4-3-2-1 grounding technique, calming videos and help lines.",
+      "Te simți neliniștit(ă) sau copleșit(ă)? O atingere deschide un exercițiu de respirație (pătrat sau 4-7-8), tehnica de ancorare 5-4-3-2-1, videoclipuri care liniștesc și liniile de ajutor.") },
+  { q: 1, r: "#/", s: "#moodCard", t: L("📔 How are you today?", "📔 Cum te simți azi?"),
+    x: L("Tap a face (and a few words, if you like) for a quick check-in. You get 3 videos that fit how you feel, and a 30-day mood calendar in the Journal. It stays only on this device.",
+      "Atinge o față (și câteva cuvinte, dacă vrei) pentru un check-in rapid. Primești 3 videoclipuri potrivite pentru cum te simți și un calendar al stării pe 30 de zile în Jurnal. Rămâne doar pe acest dispozitiv.") },
   { r: "#/", s: ".chips.quick", t: L("👥 Who it's for", "👥 Pentru cine e"),
     x: L("Shortcuts to videos for women, men, couples or adults with ADHD, plus videos with exact words to say or exercises to try.",
       "Scurtături spre videoclipuri pentru femei, bărbați, cupluri sau adulți cu ADHD, plus videoclipuri cu cuvinte exacte de spus sau exerciții de încercat.") },
@@ -954,6 +1293,12 @@ const TOUR_STEPS = [
   { q: 1, r: "#/resources", s: ".seg", t: L("📚 Resources", "📚 Resurse"),
     x: L("All the books, apps, podcasts, courses and tools from the videos. Filter by free 🆓, freemium or paid, by section or by kind.",
       "Toate cărțile, aplicațiile, podcasturile, cursurile și instrumentele din videoclipuri. Filtrează după gratuit 🆓, freemium sau cu plată, după secțiune sau după fel.") },
+  { r: "#/couple", s: "#qcard", t: L("💞 Questions for us", "💞 Întrebări pentru noi doi"),
+    x: L("A card game for the two of you, made from the couples videos: connection, fun, deep talks, repair after a fight, the future and intimacy. Tap or swipe for the next card; ⭐ keeps your favourites.",
+      "Un joc de cărți pentru voi doi, făcut din videoclipurile despre cupluri: conectare, distracție, discuții profunde, împăcare după ceartă, viitor și intimitate. Atinge sau glisează pentru următoarea carte; ⭐ le păstrează pe cele preferate.") },
+  { r: "#/adhd", s: () => $(".tip"), t: L("🧰 ADHD toolkit", "🧰 Trucuri ADHD"),
+    x: L("Concrete tricks from the ADHD videos, grouped by routines, focus, time, getting started, emotions, home and relationships. Mark 🧪 what you're trying and ✅ what works; ▶ opens the video it comes from.",
+      "Trucuri concrete din videoclipurile despre ADHD, grupate pe rutine, concentrare, timp, cum să începi, emoții, casă și relații. Bifează 🧪 ce încerci și ✅ ce te ajută; ▶ deschide videoclipul din care vine.") },
   { r: "#/saved", s: '.tabs a[data-tab="saved"]', t: L("❤️ Saved", "❤️ Salvate"),
     x: L("Everything you save and every note you write ends up here.", "Tot ce salvezi și toate notițele tale ajung aici.") },
   { q: 1, r: "#/", s: () => [...document.querySelectorAll(".tile2")].find((a) => a.href.includes("book/")), if: () => BOOK.en || BOOK.ro, t: L("📖 The Book", "📖 Cartea"),
@@ -1158,7 +1503,8 @@ document.addEventListener("click", async (e) => {
   if (t.id === "bkSave") {
     const settings = { ...store.get("settings", {}) };
     if (!$("#bkKey")?.checked) delete settings.key;
-    const data = { app: "therapy-library", version: 1, saved: new Date().toISOString(), favs: store.get("favs", []), notes: store.get("notes", {}), feedback: store.get("feedback", {}), settings };
+    const data = { app: "therapy-library", version: 1, saved: new Date().toISOString(), favs: store.get("favs", []), notes: store.get("notes", {}), feedback: store.get("feedback", {}),
+      moods: store.get("moods", []), adhdTips: store.get("adhdTips", {}), couple: store.get("couple", {}), settings };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
     a.download = `therapy-library-backup-${data.saved.slice(0, 10)}.json`;
@@ -1180,12 +1526,18 @@ document.addEventListener("change", async (e) => {
       store.set("favs", favs);
       store.set("notes", { ...store.get("notes", {}), ...(d.notes || {}) });
       store.set("feedback", { ...(d.feedback || {}), ...store.get("feedback", {}) });
+      const moods = store.get("moods", []), have = new Set(moods.map((x) => x.d));
+      (Array.isArray(d.moods) ? d.moods : []).forEach((x) => x && x.d && x.m && !have.has(x.d) && moods.push(x));
+      store.set("moods", moods.sort((a, b) => a.d.localeCompare(b.d)));
+      store.set("adhdTips", { ...(d.adhdTips || {}), ...store.get("adhdTips", {}) });
+      const cp = store.get("couple", {}), bc = d.couple || {};
+      store.set("couple", { ...bc, ...cp, favs: [...new Set([...(cp.favs || []), ...(bc.favs || [])])] });
       const s = store.get("settings", {}), bs = d.settings || {};
       store.set("settings", { ...bs, ...s, key: s.key || bs.key });
       route(true);
       const m2 = $("#bkMsg"); m2.className = "keymsg ok";
-      m2.textContent = L(`✅ Restored: ${(d.favs || []).length} saved videos, ${Object.keys(d.notes || {}).length} notes.`,
-        `✅ Restaurat: ${(d.favs || []).length} videoclipuri salvate, ${Object.keys(d.notes || {}).length} notițe.`);
+      m2.textContent = L(`✅ Restored: ${(d.favs || []).length} saved videos, ${Object.keys(d.notes || {}).length} notes, ${(d.moods || []).length} mood check-ins.`,
+        `✅ Restaurat: ${(d.favs || []).length} videoclipuri salvate, ${Object.keys(d.notes || {}).length} notițe, ${(d.moods || []).length} înregistrări în jurnalul de stare.`);
     } catch (err) {
       m.className = "keymsg bad";
       m.textContent = `❌ ${L("This file couldn't be restored", "Fișierul nu a putut fi restaurat")}: ${err.message}`;
@@ -1253,13 +1605,15 @@ function route(keepScroll) {
   const params = new URLSearchParams(qs || "");
   const parts = path.split("/").filter(Boolean);
   const tab = parts[0] || "home";
-  const navTab = tab === "res" || tab === "people" ? "resources" : tab;
+  const navTab = tab === "res" || tab === "people" ? "resources" : ["calm", "mood", "couple", "adhd"].includes(tab) ? "home" : tab;
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === navTab));
   $("#q").value = params.get("q") || "";
   AFTER = [];
   const html = tab === "item" ? item(decodeURIComponent(parts[1] || "")) : tab === "browse" ? browse(params) : tab === "resources" ? resources(params)
     : tab === "res" ? resPage(decodeURIComponent(parts[1] || "")) : tab === "collections" ? collections() : tab === "people" ? peoplePage(params) : tab === "saved" ? saved()
-    : tab === "settings" ? settings() : tab === "help" ? helpPage() : home();
+    : tab === "settings" ? settings() : tab === "help" ? helpPage() : tab === "calm" ? calmPage() : tab === "mood" ? moodPage()
+    : tab === "couple" ? couplePage() : tab === "adhd" ? adhdPage(params) : home();
+  if (tab !== "calm") breathStop();
   const y = scrollY;
   const root = ["home", "saved", "settings"].includes(tab) || (tab === "resources" && ![...params.keys()].length) || (tab === "browse" && ![...params.keys()].length);
   const rtxt = L("<b>A gentle reminder:</b> these are ideas from creators online — some professionals, many sharing their own experience. They're not a replacement for therapy or medical care. Take what fits you and leave what doesn't.",
