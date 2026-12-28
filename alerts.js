@@ -4,7 +4,7 @@ const pushKey = LibraryCore.therapy ? "BO8Vzb6cr87MwhWKpNok2bh0Br0RDh-VdYYHBqyPf
 function alertExamples() {
   return `<p>${L("Examples", "Exemple")}</p><ul class="points">
     <li>${L("12 new videos added. See what’s new!", "Am adăugat 12 videoclipuri. Vezi ce e nou!")}</li>
-    <li>${L("Explore the new app features!", "Descoperă funcțiile noi din aplicație!")}</li>
+    <li>${L("You can now choose separate alerts for new videos and new features.", "Acum poți alege separat alertele pentru clipuri noi și pentru funcții noi.")}</li>
     <li>${L("🐼 Fun fact of the day: did you know babies have more bones than adults?", "🐼 Curiozitatea zilei: știai că bebelușii au mai multe oase decât adulții?")}</li>
     <li>${L("💛 Hey, just a reminder: the library is here whenever you need a hand.", "💛 Hei, nu uita că biblioteca e aici pentru tine, oricând ai nevoie de ajutor.")}</li></ul>`;
 }

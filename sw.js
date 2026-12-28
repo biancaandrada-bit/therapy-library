@@ -1,10 +1,13 @@
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("push", event => event.waitUntil(notify(event.data.json())));
-async function notify({daily, lang, reminder, count, since, features}) {
+async function notify({daily, lang, reminder, count, since, features, featureText}) {
   const ro = lang === "ro";
   const icon = new URL("brand-192.png", self.registration.scope).href;
   const tag = daily ? "daily" : reminder ? "reminder" : features ? "features" : "updates";
-  const featureText = ro ? "Descoperă funcțiile noi din aplicație!" : "Explore the new app features!";
+  if (features && !featureText) {
+    const release = await fetch("./release.json", {cache:"no-store"}).then(r => r.json()).catch(() => null);
+    featureText = release?.featureNotes?.[lang] || (ro ? "Poți alege separat alertele pentru clipuri și funcții noi." : "You can choose separate alerts for new videos and new features.");
+  }
   if (self.registration.scope.includes("/therapy-library/")) {
     const body = daily ? (ro ? "Ai o idee nouă pentru azi." : "A new idea is ready for you.")
       : reminder ? (ro ? "Un moment pentru tine, când ai timp." : "A moment for you, whenever you’re ready.")
