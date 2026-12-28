@@ -1,13 +1,16 @@
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("push", event => event.waitUntil(notify(event.data.json())));
-async function notify({daily, lang, reminder, count, since}) {
+async function notify({daily, lang, reminder, count, since, features}) {
   const ro = lang === "ro";
+  const icon = new URL("brand-192.png", self.registration.scope).href;
+  const tag = daily ? "daily" : reminder ? "reminder" : features ? "features" : "updates";
+  const featureText = ro ? "Descoperă funcțiile noi din aplicație!" : "Explore the new app features!";
   if (self.registration.scope.includes("/therapy-library/")) {
     const body = daily ? (ro ? "Ai o idee nouă pentru azi." : "A new idea is ready for you.")
       : reminder ? (ro ? "Un moment pentru tine, când ai timp." : "A moment for you, whenever you’re ready.")
-      : (ro ? "Ai noutăți în bibliotecă." : "There’s something new in your library.");
+      : features ? featureText : (ro ? "Ai clipuri noi în bibliotecă." : "New videos are in your library.");
     return self.registration.showNotification(ro ? "Bibliotecă" : "Library", {
-      body, tag: daily ? "daily" : reminder ? "reminder" : "updates", data: {path: daily ? "./#/fact/" : "./#/"}
+      body, tag, icon, data: {path: daily ? "./#/fact/" : "./#/"}
     });
   }
   let body = ro ? "Biblioteca a fost actualizată. Vezi ce e nou!" : "The library has been updated. See what’s new!";
@@ -24,13 +27,17 @@ async function notify({daily, lang, reminder, count, since}) {
   } else if (reminder) {
     body = ro ? "💛 Hei, nu uita că biblioteca e aici pentru tine, oricând ai nevoie de ajutor."
       : "💛 Hey, just a reminder: the library is here whenever you need a hand.";
+  } else if (features) {
+    body = featureText;
   } else if (count > 0) {
     body = ro ? `Am adăugat ${count === 1 ? "un videoclip" : `${count}${count % 100 >= 20 || count % 100 === 0 ? " de" : ""} videoclipuri`}. Vezi ce e nou!`
       : `${count} new video${count === 1 ? "" : "s"} added. See what’s new!`;
     if (/^\d{4}-\d{2}-\d{2}$/.test(since)) path = "./#/browse?new=" + since;
   }
   return self.registration.showNotification(ro ? "Biblioteca Părinților" : "Parenting Library", {
-    body, tag: daily ? "daily" : reminder ? "reminder" : "updates", icon: "./img/icon-192.png", data: {path}
+    body, tag, icon,
+    badge: new URL("img/badge-96.png", self.registration.scope).href,
+    data: {path}
   });
 }
 self.addEventListener("notificationclick", event => {
