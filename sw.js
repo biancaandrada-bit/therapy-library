@@ -1,22 +1,23 @@
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("push", event => event.waitUntil(notify(event.data.json())));
-async function notify({daily, lang, reminder, count, since, features, featureText}) {
+async function notify({daily, lang, reminder, count, since, features, featureText, therapyAdhd, couples}) {
   const ro = lang === "ro";
+  const therapy = self.registration.scope.includes("/therapy-library/");
   const icon = new URL("brand-192.png", self.registration.scope).href;
   const tag = daily ? "daily" : reminder ? "reminder" : features ? "features" : "updates";
   if (features && !featureText) {
     const release = await fetch("./release.json", {cache:"no-store"}).then(r => r.json()).catch(() => null);
     featureText = release?.featureNotes?.[lang] || (ro ? "Poți alege separat alertele pentru clipuri și funcții noi." : "You can choose separate alerts for new videos and new features.");
   }
-  if (self.registration.scope.includes("/therapy-library/")) {
+  if (therapy && (daily || reminder || features)) {
     const body = daily ? (ro ? "Ai o idee nouă pentru azi." : "A new idea is ready for you.")
       : reminder ? (ro ? "Un moment pentru tine, când ai timp." : "A moment for you, whenever you’re ready.")
-      : features ? featureText : (ro ? "Ai clipuri noi în bibliotecă." : "New videos are in your library.");
-    return self.registration.showNotification(ro ? "Bibliotecă" : "Library", {
+      : featureText;
+    return self.registration.showNotification("Therapy Library", {
       body, tag, icon, data: {path: daily ? "./#/fact/" : "./#/"}
     });
   }
-  let body = ro ? "Biblioteca a fost actualizată. Vezi ce e nou!" : "The library has been updated. See what’s new!";
+  let body;
   let path = "./#/";
   if (daily) {
     path = "./#/fact/";
@@ -33,13 +34,15 @@ async function notify({daily, lang, reminder, count, since, features, featureTex
   } else if (features) {
     body = featureText;
   } else if (count > 0) {
-    body = ro ? `Am adăugat ${count === 1 ? "un videoclip" : `${count}${count % 100 >= 20 || count % 100 === 0 ? " de" : ""} videoclipuri`}. Vezi ce e nou!`
-      : `${count} new video${count === 1 ? "" : "s"} added. See what’s new!`;
+    body = ro ? `${count}${count % 100 >= 20 || count % 100 === 0 ? " de" : ""} ${count === 1 ? "videoclip nou" : "videoclipuri noi"}`
+      : `${count} new video${count === 1 ? "" : "s"}`;
+    if (therapy && therapyAdhd + couples === count)
+      body += ` · ${therapyAdhd} ${ro ? "Terapie" : "Therapy"} + ADHD · ${couples} ${ro ? "Cuplu" : "Couples"}`;
     if (/^\d{4}-\d{2}-\d{2}$/.test(since)) path = "./#/browse?new=" + since;
-  }
-  return self.registration.showNotification(ro ? "Biblioteca Părinților" : "Parenting Library", {
+  } else return;
+  return self.registration.showNotification(therapy ? "Therapy Library" : ro ? "Biblioteca Părinților" : "Parenting Library", {
     body, tag, icon,
-    badge: new URL("img/badge-96.png", self.registration.scope).href,
+    ...(therapy ? {} : {badge: new URL("img/badge-96.png", self.registration.scope).href}),
     data: {path}
   });
 }
