@@ -1,0 +1,25 @@
+.tabs a[aria-current="page"] { font-weight: 700; }
+.lc-speed, .carwrap .gcount {
+  position: absolute; top: 14px; right: 14px; z-index: 1;
+  border: 0; border-radius: 20px; background: #111c; color: white; padding: 6px 12px;
+}
+.lc-speed { left:14px; right:auto; cursor:pointer; min-width:44px; min-height:36px; }
+.pl.fast .lc-speed { background: var(--accent); font-size: 0; }
+.pl.fast .lc-speed::after { content: "2×"; font-size: 14px; }
+.carwrap .gcount { top: auto; bottom: 30px; font-size: 12px; }
+.carwrap .gdots { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; padding: 8px 24px; background: #111; }
+.carwrap .gdots i { width: 6px; height: 6px; border-radius: 50%; background: #ffffff75; }
+.carwrap .gdots i.on { background: white; }
+.carwrap + .cardots { display:none; }
+.lc-tools { display:flex; gap:8px; overflow-x:auto; padding:6px 0; }
+.lc-tools a { flex:none; white-space:nowrap; }
+.lc-tools .on { color:var(--ink); background:var(--accent-soft); }
+.lc-panel { max-width:620px; margin-inline:auto; }
+.lc-panel fieldset { margin-block:12px; border:1px solid var(--line); border-radius:var(--radius); }
+.lc-panel label { display:block; margin:10px 0; }
+.lc-panel select, .lc-panel textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--ink); font:inherit; }
+.lc-panel progress { width:100%; accent-color:var(--accent); }
+.lc-panel .lc-prompt { padding:22px; border-radius:var(--radius); background:var(--accent-soft); font-size:1.15rem; }
+.lc-panel .lc-line { white-space:pre-wrap; overflow-wrap:anywhere; }
+.lc-panel input { accent-color:var(--accent); }
+#alertsBox [data-alertguide] { margin-top:8px; }

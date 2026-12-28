@@ -1,0 +1,5 @@
+{
+  "name":"Therapy Library", "short_name":"Library", "start_url":"./", "scope":"./",
+  "display":"standalone", "background_color":"#fbf7f3", "theme_color":"#fbf7f3",
+  "icons":[{"src":"logo.svg","sizes":"any","type":"image/svg+xml"}]
+}

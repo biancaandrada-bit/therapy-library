@@ -90,11 +90,13 @@ const thumb = (it) => it.thumb || PH;
 // Missing thumbnails / covers fall back to a calm placeholder instead of a broken image.
 document.addEventListener("error", (e) => { const t = e.target; if (t.tagName === "IMG" && t.src !== PH) { t.src = PH; t.classList.add("ph"); } }, true);
 
+let captions = {};
 async function load() {
   const [items, tax, lib, av, , , ro, en, ro2] = await Promise.all([getJSON("data/items.json", []), getJSON("data/taxonomy.json", {}),
     getJSON("data/lib_images.json", {}), getJSON("data/avatars.json", {}), getJSON("data/slides.json", {}).then((x) => { SLIDES = x || {}; }), getJSON("data/hosted.json", []).then((x) => { HOSTED = new Set(x || []); }),
     LANG === "ro" ? getJSON("data/ro.json?v=" + Date.now(), null) : null,
-    exists("book/therapy_book_en.pdf"), exists("book/therapy_book_ro.pdf")]);
+    exists("book/therapy_book_en.pdf"), exists("book/therapy_book_ro.pdf"),
+    getJSON("data/captions.json", {}).then((v) => { captions = v || {}; })]);
   ITEMS = Array.isArray(items) ? items : []; TAX = tax || {}; LIBIMG = lib || {}; AVATAR = av || {}; RO = ro; BOOK = { en, ro: ro2 };
   for (const [c, v] of Object.entries(TAX.categories || {})) {
     if (Array.isArray(v)) { CATSEC[c] = v[0]; CAT[c] = v[1] || c; } else CAT[c] = String(v);
@@ -373,11 +375,11 @@ const HELPS = {
     ["🚨", "112", SOS, H24],
     ["🛡️", "0800 88008", L("Helpline for women and girls facing violence", "Linia pentru femei și fete care se confruntă cu violența"), L("free & confidential", "gratuit și confidențial")]] },
   "United Kingdom": { sos: "999", lines: [
-    ["🚨", "999", SOS, H24], ["🩺", "111", L("NHS 111 — urgent medical & mental health advice", "NHS 111 — sfat medical și de sănătate mintală urgent"), H24],
+    ["🚨", "999", SOS, H24], ["🩺", "111", L("NHS 111 — urgent advice (England, Scotland, Wales)", "NHS 111 — sfat medical urgent (Anglia, Scoția, Țara Galilor)"), H24],
     ["💬", "116 123", L("Samaritans — whatever you're going through", "Samaritans — orice ai trece"), H24],
-    ["🛡️", "0808 2000 247", L("National Domestic Abuse Helpline", "Linia națională pentru violență domestică"), H24]] },
+    ["🛡️", "0808 2000 247", L("Refuge — domestic abuse (England)", "Refuge — violență domestică (Anglia)"), H24]] },
   Germany: { sos: "112", lines: [
-    ["🚨", "112", SOS + L(" (police: 110)", " (poliție: 110)"), H24],
+    ["🚨", "112", L("Ambulance and fire — police: 110", "Ambulanță și pompieri — poliție: 110"), H24],
     ["💬", "116 123", L("TelefonSeelsorge — emotional support, anonymous", "TelefonSeelsorge — sprijin emoțional, anonim"), H24],
     ["🛡️", "116 016", L("Hilfetelefon Gewalt gegen Frauen — violence against women, many languages", "Hilfetelefon Gewalt gegen Frauen — violență împotriva femeilor, în multe limbi"), H24]] },
   Netherlands: { sos: "112", lines: [
@@ -385,7 +387,7 @@ const HELPS = {
     ["🕊️", "113", L("113 Zelfmoordpreventie — if you have dark thoughts (also free: 0800 0113)", "113 Zelfmoordpreventie — dacă ai gânduri negre (gratuit și la 0800 0113)"), "24/7"],
     ["🛡️", "0800 2000", L("Veilig Thuis — domestic violence", "Veilig Thuis — violență domestică"), H24]] },
   Italy: { sos: "112", lines: [
-    ["🚨", "112", SOS, H24], ["💬", "02 2327 2327", L("Telefono Amico — emotional support", "Telefono Amico — sprijin emoțional"), ""],
+    ["🚨", "112", SOS, H24], ["💬", "02 2327 2327", L("Telefono Amico — emotional support", "Telefono Amico — sprijin emoțional"), "24/7"],
     ["🛡️", "1522", L("Violence and stalking helpline", "Linia pentru violență și hărțuire"), H24]] },
   Spain: { sos: "112", lines: [
     ["🚨", "112", SOS, H24], ["🕊️", "024", L("Suicidal behaviour helpline", "Linia pentru prevenirea suicidului"), H24],
@@ -398,12 +400,26 @@ const HELPS = {
     ["🛡️", "1-800-799-7233", L("National Domestic Violence Hotline", "Linia națională pentru violență domestică"), H24]] },
 };
 const helpSet = () => HELPS[HOME()] || HELPS.Romania;
+const helpSources = {
+  Romania: ["iasp.findahelpline.com/countries/ro", "mentalhealthforromania.org/serviciu/hotlines/"],
+  Moldova: ["anpcv.gov.md/en/asistenta/lista-institutiilor/ao-centrul-international-la-strada.html"],
+  "United Kingdom": ["www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-use-111/", "www.nhs.uk/live-well/getting-help-for-domestic-violence/", "www.samaritans.org/"],
+  Germany: ["www.telefonseelsorge.de/", "www.hilfetelefon.de/"],
+  Netherlands: ["www.113.nl/", "veiligthuis.nl/"],
+  Italy: ["www.telefonoamico.it/", "www.1522.eu/"],
+  Spain: ["www.sanidad.gob.es/eu/linea024/home.htm", "violenciagenero.igualdad.gob.es/informacion-3/recursos/telefono016/"],
+  France: ["sante.gouv.fr/que-faire-et-qui-sadresser-face-une-crise-suicidaire", "arretonslesviolences.gouv.fr/besoin-d-aide"],
+  "United States": ["www.samhsa.gov/mental-health/988", "www.thehotline.org/"]
+};
 function helpPage() {
   const H = helpSet();
   return `<h1>${L("🆘 Help lines", "🆘 Linii de ajutor")}</h1>
     <p class="muted">${L("You're not alone. Reaching out is a brave thing to do.", "Nu ești singur(ă). Să ceri ajutor e un lucru curajos.")} ${L("Numbers for", "Numere pentru")} <b>${esc(cName(HOME()))}</b> · <a href="#/settings">${L("change country", "schimbă țara")}</a></p>
-    <div class="helplist">${H.lines.map(([e, n, d, h]) => `<div class="helpitem ${n === H.sos ? "sos" : ""}"><div><b>${e} ${esc(d)}</b>${h ? `<small>${esc(h)}</small>` : ""}</div>
-      <a class="btn ${n === H.sos ? "" : "ghost"}" href="tel:${n.replace(/[\s-]/g, "")}">📞 ${n}</a></div>`).join("")}</div>
+    ${window.LibraryCore?.helpLines?.(H) ?? `<div class="helplist">${H.lines.map(([icon, number, label, hours]) =>
+      `<div class="helpitem ${number === H.sos ? "sos" : ""}"><div><b>${icon} ${esc(label)}</b><small>${esc(hours)}</small></div>
+        <a class="btn ${number === H.sos ? "" : "ghost"}" href="tel:${number.replace(/\D/g, "")}">📞 ${number}</a></div>`).join("")}</div>`}
+    <p class="muted small">${L("Numbers checked against public listings, Dec 2026. Check current hours:", "Numere verificate în surse publice, dec. 2026. Verifică programul actual:")}
+      ${(helpSources[HOME()] || helpSources.Romania).map(url => `<a href="https://${url}" target="_blank" rel="noreferrer">${url.split("/")[0]} ↗</a>`).join(" · ")}</p>
     <p class="muted small">${L("Other countries:", "Alte țări:")} <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com ↗</a>.
       ${L("You can hide the help bar at the bottom of pages in More → Help lines.", "Poți ascunde bara de ajutor de la finalul paginilor din Mai mult → Linii de ajutor.")}</p>`;
 }
@@ -508,6 +524,25 @@ function resources(params) {
     ${rows.length ? groups : `<div class="empty">${all.length ? L("No resources match these filters.", "Nicio resursă nu se potrivește acestor filtre.") : L("No resources yet.", "Nicio resursă încă.")}</div>`}
     ${Object.keys(LIBIMG).length ? `<p class="muted small">${L("Covers come from web searches — they may occasionally be wrong.", "Copertele vin din căutări pe internet — uneori pot fi greșite.")}</p>` : ""}`;
 }
+function priceCompare(r, q) {
+  if (r.kind !== "book" && !(r.kind === "tool" && /card deck|notebook|planner/i.test(r.name))) return "";
+  const region = { Romania: "ro", Moldova: "md", Germany: "de", Netherlands: "nl", Italy: "it", Spain: "es", France: "fr", "United Kingdom": "gb", "United States": "us" }[HOME()] || "ro";
+  const shops = [["Google Shopping", `https://www.google.com/search?tbm=shop&gl=${region}&q=${enc(q)}`],
+    ...(region === "ro" ? [["Compari.ro", `https://www.compari.ro/CategorySearch.php?st=${enc(q)}`], ["eMAG", `https://www.emag.ro/search/${enc(q)}`]] :
+      [["Bing Shopping", `https://www.bing.com/shop?q=${enc(q)}&cc=${region}`]])];
+  return `<details class="box"><summary>${L("Compare prices · print or physical items", "Compară prețuri · ediții tipărite sau obiecte")}</summary>
+    <p class="small">${L("Open these searches, then enter two totals including delivery in the same currency. Check the edition. No live prices here.", "Deschide căutările și introdu două totaluri cu livrare, în aceeași monedă. Verifică ediția. Prețurile nu sunt preluate automat.")}</p>
+    <div class="row">${shops.map(([name, url]) => `<a class="chip" target="_blank" rel="noreferrer" href="${url}">${name} ↗</a>`).join("")}</div>
+    <div id="offers">${["A", "B"].map(v => `<label style="display:block;margin:8px 0">${L("Total", "Total")} ${v} <input type="number" min="0" step="0.01" inputmode="decimal" style="width:9em"></label>`).join("")}<output aria-live="polite"></output></div></details>`;
+}
+document.addEventListener("input", e => {
+  const box = e.target.closest("#offers");
+  if (!box) return;
+  const [a, b] = [...box.querySelectorAll("input")].map(i => i.validity.valid ? Math.round(i.valueAsNumber * 100) : NaN);
+  const diff = (Math.abs(a - b) / 100).toLocaleString(LANG, { minimumFractionDigits: 2 });
+  box.querySelector("output").textContent = !Number.isFinite(a + b) ? "" : a === b ? L("Same total", "Totaluri egale")
+    : `${a < b ? "A" : "B"} ${L("is cheaper by", "e mai ieftină cu")} ${diff}`;
+});
 function resPage(k) {
   const r = resAgg().find((x) => x.k === k);
   if (!r) return `<div class="empty">${L("Not found.", "Nu a fost găsit.")}</div>`;
@@ -517,6 +552,7 @@ function resPage(k) {
       <div class="row" style="margin-top:6px">${priceBadge(r.price)}<span class="chip">${kindOf(r.kind)[0]} ${esc(kindOf(r.kind)[2])}</span>${[...r.secs].map((s) => `<span class="chip">${secIcon(s)} ${esc(secName(s))}</span>`).join("")}</div></div></div>
     ${r.free_note ? `<div class="box free">🆓 <b>${L("What you get for free", "Ce primești gratuit")}:</b> ${esc(r.free_note)}</div>` : ""}
     ${r.whys.length ? `<div class="box"><h3 style="margin-top:0">${L("Why it's recommended", "De ce e recomandată")}</h3><ul class="points">${r.whys.map(([w, it]) => `<li>${esc(w)} <a class="muted" href="#/item/${enc(it.id)}">— ${at(it)}</a></li>`).join("")}</ul></div>` : ""}
+    ${priceCompare(r, q)}
     <p><a class="btn ghost" href="https://www.google.com/search?q=${enc(q)}" target="_blank" rel="noopener">🔎 ${L("Find it online", "Caută pe internet")} ↗</a></p>
     <h2>${L("Mentioned in", "Menționată în")} ${nVideos(r.items.length)}</h2>${paged(r.items.slice().sort(byUseful), "resv" + k)}`;
 }
@@ -550,12 +586,31 @@ async function factOfDay() {
   return { fact: false, text: it.key_points[todayN() % it.key_points.length], it };
 }
 const factState = () => $("#factBtn")?.classList.toggle("wiggle", store.get("factDay", 0) !== todayN());
+const shareButton = (text, hash) => `<button type="button" class="chip" data-public-text="${esc(text)}" data-public-hash="${esc(hash)}">${L("Share", "Distribuie")} ↗</button>`;
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-public-text]");
+  if (!btn) return;
+  const { publicText: text, publicHash: hash } = btn.dataset;
+  try {
+    if (window.LibraryCore?.share) {
+      if (await window.LibraryCore.share(text, hash)) btn.textContent = L("Copied ✓", "Copiat ✓");
+      return;
+    }
+    const url = location.origin + location.pathname + hash;
+    if (navigator.share) return await navigator.share({ text, url });
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    btn.textContent = L("Copied ✓", "Copiat ✓");
+  } catch (err) {
+    if (err.name !== "AbortError") btn.textContent = L("Could not share", "Distribuirea a eșuat");
+  }
+});
 async function showFact() {
   const f = await factOfDay();
   if (!f || !f.text) return;
   const txt = f.text[0].toUpperCase() + f.text.slice(1);
   modal(`<div class="factm"><div class="factico" aria-hidden="true">💡</div><h2>${f.fact ? L("Did you know?", "Știai că…?") : L("Idea of the day", "Ideea zilei")}</h2><p>${esc(txt)}</p>
     ${f.it ? `<a class="btn ghost sm" href="#/item/${enc(f.it.id)}" data-modalclose>${L("▶ See the video", "▶ Vezi videoclipul")} · ${at(f.it)}</a>` : ""}
+    ${shareButton(txt, f.it ? "#/item/" + enc(f.it.id) : "#/")}
     <p class="muted small">${L("A new one every day.", "Una nouă în fiecare zi.")}</p></div>`, "factcard");
 }
 function home() {
@@ -735,7 +790,8 @@ function gallery(it) {
 }
 function player(it) {
   if (SLIDES[it.id]) return gallery(it);
-  if (HOSTED.has(it.id)) return `<div class="vid"><video controls playsinline preload="none" poster="${esc(thumb(it))}" src="${VIDEO_BASE}${esc(it.id)}.mp4"></video></div>`;
+  if (HOSTED.has(it.id)) return `<div class="vid"><video controls playsinline preload="none" poster="${esc(thumb(it))}" src="${VIDEO_BASE}${esc(it.id)}.mp4">${
+    captions[it.id] ? ["ro", "en"].map(lang => `<track kind="subtitles" srclang="${lang}" label="${lang === "ro" ? "Română" : "English"}" src="data/captions/${enc(it.id)}.${lang}.vtt"${lang === LANG ? " default" : ""}>`).join("") : ""}</video></div>`;
   const src = embedSrc(it);
   if (!src) return `<a class="poster solo" href="${esc(it.url)}" target="_blank" rel="noopener"><img src="${esc(thumb(it))}" alt=""><span class="pbtn">↗</span></a>`;
   return `<div class="emb ${embedShape(it, src)}" data-src="${esc(src)}"><button class="poster" type="button" data-play aria-label="${L("Play", "Redă")}">
@@ -818,7 +874,10 @@ function item(id) {
     ${it.people.length ? `<div class="box"><h3 style="margin-top:0">${L("👤 People cited", "👤 Persoane citate")}</h3>${list(it.people, (p) => `<li><a href="#/browse?person=${enc(libKey(p.name))}"><b>${esc(p.name)}</b></a>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}</li>`, "points people")}</div>` : ""}
     <div class="chips">${it.tags.map((t) => `<a class="chip" href="#/browse?tag=${enc(t)}">#${esc(tagName(t))}</a>`).join("")}</div>
     <div class="box"><h3 style="margin-top:0">${L("📝 My note", "📝 Notița mea")}</h3><textarea id="note" placeholder="${L("Write a private note for yourself…", "Scrie-ți o notiță personală…")}">${esc(notes[id] || "")}</textarea></div>
-    ${it.transcript ? `<details class="box" id="trBox"><summary>${L("What they say (transcript", "Ce spun (transcriere")}${it.lang && it.lang !== "en" ? ", " + esc(it.lang.toUpperCase()) : ""})</summary><div class="pre">${esc(it.transcript)}</div></details>` : ""}
+    ${it.transcript ? `<details class="box" id="trBox"><summary>${L("Transcript", "Transcriere")} · ${esc(it.lang.toUpperCase())}</summary>
+      ${Object.hasOwn(captions, it.id) ? `<p class="small">${L("Automatic translations may contain errors.", "Traducerile automate pot conține greșeli.")} ${captions[it.id] ? L("Subtitles: use the video’s CC menu.", "Subtitrări: folosește meniul CC al clipului.") : ""}</p>
+      <div class="row">${["original", "ro", "en"].map(lang => `<button class="chip" data-transcript="${lang}" data-source="${esc(it.id)}" aria-pressed="${lang === "original"}">${lang === "original" ? "Original" : lang.toUpperCase()}</button>`).join("")}</div>` : ""}
+      <div class="pre">${esc(it.transcript)}</div></details>` : ""}
     ${it.onscreen.length ? `<details class="box" ${it.transcript ? "" : `id="trBox"`}><summary>${L("Text on screen", "Text pe ecran")}</summary><div class="pre">${esc(it.onscreen.join("\n"))}</div></details>` : ""}
     ${it.caption ? `<details class="box"><summary>${L("Original caption", "Descrierea originală")}</summary><div class="pre">${esc(it.caption)}</div></details>` : ""}
     <details class="box" id="fbBox" ${fb.cat || fb.note || fb.off ? "open" : ""}><summary>${L("💬 Feedback (off-topic? wrong topic?)", "💬 Feedback (nu e la subiect? subiect greșit?)")}</summary>
@@ -855,9 +914,8 @@ function peoplePage(params) {
   const pic = (r) => (tab === "creators" && avatar(r.name, r.plat)) || thumb(r.items.slice().sort((a, b) => !!a.sensitive - !!b.sensitive || b.useful - a.useful)[0]);
   const lcard = (r) => `<a class="lcard ${tab === "creators" ? "round" : ""}" href="${tab === "creators" ? `#/browse?author=${enc(r.name)}` : `#/browse?person=${enc(r.k)}`}"><img loading="lazy" src="${esc(pic(r))}" alt="">
     <b>${tab === "creators" && r.plat !== "facebook" ? "@" : ""}${esc(r.name)}</b>${r.role ? `<small>${esc(r.role)}</small>` : ""}<span class="cnt">${nVideos(r.items.length)}</span></a>`;
-  const t = (k, l) => `<a class="seg-b ${tab === k ? "on" : ""}" href="#/people?t=${k}">${l}</a>`;
   return `<h1>${L("👥 Creators & experts", "👥 Creatori și experți")}</h1>
-    <div class="seg two">${t("creators", L("🎥 Creators", "🎥 Creatori"))}${t("people", L("👤 Experts cited", "👤 Experți citați"))}</div>
+    ${LibraryCore.peopleTabs(tab)}
     <p class="muted small">${rows.length} ${tab === "creators" ? L("creators you saved videos from.", "creatori de la care ai salvat videoclipuri.") : L("therapists, researchers and authors cited in the videos.", "terapeuți, cercetători și autori citați în videoclipuri.")}</p>
     ${paged(rows, "people:" + tab, lcard, "lgrid")}`;
 }
@@ -871,6 +929,23 @@ function saved() {
     ${notes.length ? `<h2>${L("📝 With notes", "📝 Cu notițe")}</h2>${paged(notes, "notes")}` : ""}`;
 }
 
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-transcript]");
+  if (!btn) return;
+  const box = btn.closest("#trBox"), out = box.querySelector(".pre");
+  const { transcript: lang, source } = btn.dataset;
+  box.querySelectorAll("[data-transcript]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+  if (lang === "original") { out.textContent = BY_ID[source].transcript; return; }
+  out.textContent = "…";
+  try {
+    const res = await fetch(`data/captions/${enc(source)}.${lang}.txt`);
+    if (!res.ok) throw new Error();
+    const text = await res.text();
+    if (btn.matches('[aria-pressed="true"]')) out.textContent = text;
+  } catch {
+    if (btn.matches('[aria-pressed="true"]')) out.textContent = L("Unavailable. Try Original.", "Indisponibil. Alege Original.");
+  }
+});
 function settings() {
   const counts = {};
   ITEMS.forEach((it) => { counts[it.category] = (counts[it.category] || 0) + 1; it.topics.forEach((t) => { if (t !== it.category) counts[t] = (counts[t] || 0) + 1; }); });
@@ -886,8 +961,8 @@ function settings() {
     <div class="box" id="toolsBox"><h3 style="margin-top:0">🧰 ${L("Tools", "Instrumente")}</h3>${calmBtn()}${toolTiles()}</div>
     <div class="box"><h3 style="margin-top:0">🌍 ${L("Language", "Limba")}</h3>
       <div class="langpick"><button class="btn ${LANG === "en" ? "on" : "ghost"}" data-lang="en">🇬🇧 English</button><button class="btn ${LANG === "ro" ? "on" : "ghost"}" data-lang="ro">🇷🇴 Română</button></div>
-      <p class="muted">${L("Summaries and tips are translated automatically. Transcripts and original captions stay in the video's language.",
-        "Rezumatele și sfaturile sunt traduse automat. Transcrierile și descrierile originale rămân în limba videoclipului.")}</p></div>
+      <p class="muted">${L("Translations are automatic. Open Transcript to switch languages or see the original.",
+        "Traducerile sunt automate. Deschide Transcriere pentru a schimba limba sau a vedea originalul.")}</p></div>
     ${books ? `<div class="box" id="bookBox"><h3 style="margin-top:0">📖 ${L("The Book", "Cartea")}</h3><p class="muted">${L("All the best ideas from the videos, in one PDF you can read offline.", "Cele mai bune idei din videoclipuri, într-un PDF pe care îl poți citi și offline.")}</p><div class="row">${books}</div></div>` : ""}
     <div class="box about"><h3 style="margin-top:0">🌿 ${L("About this library", "Despre această bibliotecă")}</h3>
       <p>${L("A private collection of saved Instagram, TikTok and Facebook videos about therapy, mental health, ADHD and relationships — each one summarised, with what to say, what to try and the resources it mentions.",
@@ -1141,6 +1216,7 @@ function qCard(dir = 0) {
       <div class="qhint">${L("tap or swipe for the next one", "atinge sau glisează pentru următoarea")}</div></div>
     <div class="qctl"><button type="button" class="btn ghost" data-qnav="-1">← ${L("Back", "Înapoi")}</button><button type="button" class="btn" data-qnav="1">${L("Next", "Următoarea")} →</button></div>
     <div class="qctl2"><button type="button" class="chip" data-qshuf>🔀 ${L("Shuffle", "Amestecă")}</button><button type="button" class="chip ${fav ? "on" : ""}" data-qfav aria-pressed="${fav}">${fav ? "⭐" : "☆"} ${L("Keep this one", "Păstrează")}</button></div>
+    ${shareButton(q[LANG], src ? "#/item/" + enc(src.id) : "#/couple")}
     ${src ? `<a class="qsrc" href="#/item/${enc(src.id)}"><img loading="lazy" src="${esc(thumb(src))}" alt=""><span><small>${L("Inspired by this video →", "Inspirată din acest videoclip →")}</small><b>${esc(src.title)}</b></span></a>` : ""}`;
 }
 function couplePage() {
@@ -1169,6 +1245,7 @@ function tipRow(t) {
   return `<div class="tip ${s}" data-tip="${k}"><p>${esc(LANG === "ro" ? t.ro : t.en)}</p><div class="tbtns">
     <button type="button" class="tbtn try ${s === "try" ? "on" : ""}" data-tipset="try" aria-pressed="${s === "try"}">🧪 ${L("Trying this", "Încerc")}</button>
     <button type="button" class="tbtn works ${s === "works" ? "on" : ""}" data-tipset="works" aria-pressed="${s === "works"}">✅ ${L("Works for me", "Mă ajută")}</button>
+    ${shareButton(t[LANG], src ? "#/item/" + enc(src.id) : "#/adhd")}
     ${src ? `<a class="tsrc" href="#/item/${enc(src.id)}" title="${esc(src.title)}">▶ ${L("Video", "Video")}</a>` : ""}</div></div>`;
 }
 function adhdPage(params) {
@@ -1261,7 +1338,10 @@ addEventListener("keydown", (e) => {
 });
 
 /* ---------- guided tour, welcome & modals ---------- */
-const learnBtns = () => `<div class="learnrow"><button class="btn" data-tour="quick">${L("🧭 Quick tour", "🧭 Tur rapid")}</button><button class="btn ghost" data-tour="full">${L("🗺️ Full tour", "🗺️ Tur complet")}</button></div>`;
+const learnBtns = () => `<div class="learnrow"><button class="btn" data-tour="quick">${L("🧭 Quick tour", "🧭 Tur rapid")}</button><button class="btn ghost" data-tour="full">${L("🗺️ Full tour", "🗺️ Tur complet")}</button></div>
+  ${[LANG, LANG === "ro" ? "en" : "ro"].map(lang => `<div class="row" style="margin-top:10px"><b>${lang.toUpperCase()}</b>
+    <a class="chip" href="book/guide-${lang}.mp4" target="_blank" rel="noopener">▶ Video</a>
+    <a class="chip" href="book/guide-${lang}.pdf" target="_blank" rel="noopener">${L("Guide", "Ghid")} PDF ↗</a></div>`).join("")}`;
 function modal(html, cls = "") {
   closeModal();
   document.body.insertAdjacentHTML("beforeend", `<div class="modal" data-modalbg><div class="modal-card ${cls}" role="dialog" aria-modal="true">
@@ -1269,6 +1349,7 @@ function modal(html, cls = "") {
 }
 function closeModal() { const m = $(".modal"); if (m) { m.remove(); store.set("tourSeen", 1); } }
 function maybeWelcome() {
+  if ($(".factm") || location.hash.startsWith("#/item/")) return;
   if (store.get("tourSeen") || location.href.includes("notour") || TOUR) return;
   modal(`<h2>${L("👋 New here? Want a quick tour?", "👋 Ești nou aici? Vrei un tur rapid?")}</h2>
     <p>${L("I'll show you the most useful parts, one at a time.", "Îți arăt pe rând cele mai utile părți.")}</p>
@@ -1666,6 +1747,7 @@ function route(keepScroll) {
   scrollTo(0, keepScroll === true ? y : tab !== "item" && SCROLL[location.hash] ? SCROLL[location.hash] : 0);
   AFTER.forEach((f) => f());
   addScrollDots();
+  LibraryCore.mount(tab);
 }
 addEventListener("hashchange", (e) => {
   SCROLL["#" + (e.oldURL.split("#")[1] || "")] = LAST_Y;
@@ -1693,11 +1775,3 @@ function shellText() {
 }
 shellText();
 load().then(maybeWelcome);
-
-document.addEventListener("scroll", (e) => {
-  const tr = e.target;
-  if (!tr.classList || !tr.classList.contains("gtrack")) return;
-  const g = tr.closest(".gal"), i = Math.round(tr.scrollLeft / tr.clientWidth);
-  g.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i));
-  g.querySelector(".gcount").textContent = `${i + 1}/${g.dataset.n}`;
-}, true);
